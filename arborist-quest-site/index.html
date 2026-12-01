@@ -156,12 +156,15 @@ table.mini th{font-weight:600;color:var(--mute)}
  .mascot{width:84px}
  .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 }
+
+.legal{margin:40px 0 8px;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}.legal summary{cursor:pointer;min-height:36px;display:flex;align-items:center}.legal p{margin:.5em 0}
 </style></head>
 <body><header class="hud" id="hud"></header><main class="wrap" id="main" style="padding-left:max(4vw,14px,env(safe-area-inset-left))"><p style="padding:40px 0">Loading your field guide…</p></main><nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1F3D2B"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="Game-style study app for the ISA Certified Arborist exam.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <script>window.UNITS=[];</script>
 <script>/* unit01.js */
@@ -643,8 +646,9 @@ function go(v){view=v;stopRead();clearInterval(timerId);render();window.scrollTo
 function fromHash(){const h=(location.hash||"").slice(1);let m;
  if(U[h])return{v:"unit",u:h};if((m=h.match(/^(u\d\d)-p(\d+)$/))&&U[m[1]])return{v:"part",u:m[1],i:+m[2]-1};
  if(["plan","mock","review"].includes(h))return h==="plan"?{v:"plan"}:{v:"home"};return{v:"home"}}
+const LEGAL=`<details class="legal"><summary>About &amp; copyright</summary><p><b>Independent study aid.</b> Arborist Quest is a free, unofficial practice tool. It is not affiliated with, sponsored by, or endorsed by the International Society of Arboriculture (ISA). "ISA" and "ISA Certified Arborist" are trademarks of their respective owner and are used here only to describe the exam this tool helps you study for.</p><p><b>Original content.</b> All lessons, diagrams and practice questions are written in our own words for study purposes. Topics follow the public ISA exam outline (Job Task Analysis 2022). No text, figures or questions are reproduced from ISA publications, and no real exam questions are used. For the authoritative material, use the official <i>Arborists' Certification Study Guide</i> from ISA.</p><p><b>No guarantee.</b> Content is provided as-is for educational purposes and may contain errors. Passing practice tests here does not guarantee a result on the real exam. Always follow current ANSI standards and your employer's safety procedures in the field.</p><p>Questions or a takedown request? Contact the person who shared this app with you.</p></details>`;
 function render(){hud();const m=$("#main");
- const f={home,unit:unitView,part:partView,quiz:quizView,recall:recallView,plan:planView,mockstart:mockStart,final:finalStart}[view.v]||home;m.innerHTML=f();bindAfter()}
+ const f={home,unit:unitView,part:partView,quiz:quizView,recall:recallView,plan:planView,mockstart:mockStart,final:finalStart}[view.v]||home;m.innerHTML=f()+LEGAL;bindAfter()}
 
 /* ===== dashboard ===== */
 function ringDial(p){const R=[140,118,96,74,52],n=R.length;let s="";
@@ -684,7 +688,7 @@ function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
   <h3>${esc(u.title)}</h3><p class="small muted">${esc(u.blurb)}</p><div class="meter"><i style="width:${d/u.parts.length*100}%"></i></div>
   <div class="row"><button class="btn" data-go="unit" data-u="${u.id}">${d?"Continue":"Start"}</button>${q?`<span class="small muted">Quiz best ${q.best}%</span>`:""}</div></div>`}).join("")}</div>
  <div class="card" style="margin-top:14px;border:2px solid var(--orange);display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><span class="num">Course finale</span><h3>Final practice exam</h3><p class="small muted">200 questions · 3.5 hours · 76% to pass · a new exam every attempt. ${allDone()?"Unlocked — this is your dress rehearsal.":`Unlocks when all 10 units are complete (${UNITS.filter(unitComplete).length}/10).`}</p></div><button class="btn ${allDone()?"hot":"alt"}" data-go="final">${allDone()?"Start final exam":"🔒 See what's in it"}</button></div>
- <p class="foot">Built from the ISA Arborists' Certification Study Guide (2022) and the ISA exam outline (Job Task Analysis 2022). All practice questions are original. ${SB?(SBU?"Signed in — progress syncs to your account.":"Sign in (top right) to save progress to your account across devices; otherwise it saves in this browser."):"Progress saves to your account when signed in, and to this browser either way."}</p>`}
+ <p class="foot">${SB?(SBU?"Signed in — progress syncs to your account.":"Sign in (top right) to save progress to your account across devices; otherwise it saves in this browser."):"Progress saves to your account when signed in, and to this browser either way."}</p>`}
 
 /* ===== unit page ===== */
 function unitView(){const u=U[view.u],d=P.parts[u.id]||[],done=unitComplete(u);
