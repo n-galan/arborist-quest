@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arborist Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>/*
+VOICE: a calm, encouraging field mentor — plain words, short blocks, one thing at a time.
+IDEA: a ranger's field notebook: cream pages, forest covers, tree-ring stamps for progress.
+PICTURE: hand-drawn-style SVG plates for every lesson part; a tree-ring readiness dial on the dashboard.
+COLOUR and TYPE: forest #1F3D2B, moss #5E8C4A, bark #6B4A2F, cream #F4EFE3, safety orange #E8742C; Fraunces + Inter.
+LAYOUT: one column on phones, two on desktop; sticky HUD on top, big tap targets, no sideways scroll.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#F4EFE3,#121A15);--paper:light-dark(#FBF8F1,#1A251E);--ink:light-dark(#1E2A22,#E9E4D6);--mute:light-dark(#5C6A5F,#A8B2A6);
+--forest:light-dark(#1F3D2B,#2C5A3F);--moss:light-dark(#5E8C4A,#86B56F);--bark:light-dark(#6B4A2F,#C79B73);--orange:#E8742C;--line:light-dark(#D9D1BF,#2E3B32);
+--good:light-dark(#2F7D3A,#7BD08A);--bad:light-dark(#B23A2A,#FF8A75);--soft:light-dark(#EDE6D4,#223027);
+/* diagram fills */
+--f-bark:light-dark(#8A6443,#7A5A3E);--f-phloem:light-dark(#D9A86A,#B88A52);--f-camb:#E8742C;--f-sap:light-dark(#F0DFAE,#9C8A5A);--f-heart:light-dark(#B98A55,#6E5437);
+--f-leaf:light-dark(#7DB25E,#5E9446);--f-leaf2:light-dark(#B9D99A,#3D6B32);--f-water:light-dark(#6FB2D8,#4F8DB0);--f-soil:light-dark(#CDB48E,#5A4A35);--f-sky:light-dark(#E7F0E4,#1C2B22);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,5vw,44px)}h2{font-size:clamp(24px,3.4vw,32px)}h3{font-size:20px}
+p{margin:.4em 0 .8em}a{color:var(--moss)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px) 80px}
+
+/* HUD */
+.hud{position:sticky;top:0;z-index:20;background:var(--forest);color:#F4EFE3;display:flex;align-items:center;gap:12px;padding:10px max(4vw,14px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;color:inherit;font:600 19px Fraunces,serif}
+.brand svg{width:34px;height:34px;flex:none}
+.hud .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 10px;font-size:13px;font-weight:600;background:rgba(244,239,227,.14);white-space:nowrap}
+.xpbar{width:120px;height:8px;border-radius:9px;background:rgba(244,239,227,.2);overflow:hidden}
+.xpbar i{display:block;height:100%;background:var(--orange)}
+.badge{width:26px;height:26px;image-rendering:pixelated}
+@media(max-width:600px){.xpbar{width:70px}.hud .hide-sm{display:none}}
+
+/* cards & buttons */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border-radius:12px;border:2px solid var(--forest);background:var(--forest);color:#F4EFE3;font-weight:600;text-decoration:none}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.hot{background:var(--orange);border-color:var(--orange);color:#1E140C}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--mute)}.small{font-size:14px}
+.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.pill.lock{background:color-mix(in srgb,var(--bark) 18%,transparent);color:var(--bark)}
+
+/* dashboard */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:center;padding:26px 0 10px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+.dial{position:relative;max-width:340px;margin:0 auto;aspect-ratio:1}
+.dial svg{width:100%;height:100%}
+.dial .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.dial .c b{font:600 clamp(40px,8vw,60px)/1 Fraunces,serif}
+.count{font:600 15px Inter;color:var(--orange)}
+.dom{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:4px 10px;align-items:center;font-size:14px}
+.meter{grid-column:1/-1;height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin-bottom:6px}
+.meter i{display:block;height:100%;background:var(--moss)}
+.dom .pct{text-align:right;font-variant-numeric:tabular-nums}
+.ladder{display:flex;gap:6px;flex-wrap:wrap}
+.ladder span{font-size:12px;padding:4px 8px;border-radius:8px;background:var(--soft);color:var(--mute)}
+.ladder span.on{background:var(--forest);color:#F4EFE3}
+.unitcard{display:flex;flex-direction:column;gap:8px}
+.unitcard .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.num{font:600 13px Inter;color:var(--bark)}
+
+/* lesson */
+.crumbs{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin:16px 0}
+.crumbs button{background:none;border:0;padding:6px 0;color:var(--moss);text-decoration:underline}
+.lesson{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){.lesson{grid-template-columns:1fr}}
+.one{max-width:780px;margin:0 auto}
+.plate{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;margin:6px 0 18px}
+.figscroll{overflow-x:auto}.plate svg{width:100%;height:auto;display:block}.swipe{display:none}
+@media(max-width:600px){.plate svg{min-width:600px}.swipe{display:inline}}
+.plate figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.points{padding-left:1.1em}.points li{margin:.45em 0}
+.callout{border-left:4px solid var(--orange);background:color-mix(in srgb,var(--orange) 9%,var(--paper));padding:12px 14px;border-radius:0 12px 12px 0;margin:14px 0}
+.callout.take{border-color:var(--moss);background:color-mix(in srgb,var(--moss) 10%,var(--paper))}
+.callout .lab{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:2px}
+table.mini{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}
+table.mini th,table.mini td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+table.mini th{font-weight:600;color:var(--mute)}
+.parts{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.parts button{width:100%;text-align:left;display:flex;gap:12px;align-items:center;min-height:54px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper)}
+.parts .ring{width:28px;height:28px;flex:none}
+.parts .t{flex:1}
+
+/* quiz */
+.qbox{max-width:760px;margin:0 auto}
+.qtop{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0;font-size:14px;color:var(--mute)}
+.qtext{font:500 19px/1.45 Inter}
+.opts{display:grid;gap:10px;margin:14px 0}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;min-height:52px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--paper);width:100%}
+.opt .k{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:700;font-size:14px}
+.opt.sel{border-color:var(--forest)}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--paper))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--paper))}
+.why{font-size:14px;color:var(--mute);margin-top:4px}
+.explain{margin-top:8px}
+.timer{font:600 16px Inter;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--bad)}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.dots button{width:30px;height:30px;border-radius:7px;border:1px solid var(--line);background:var(--paper);font-size:12px}
+.dots button.ans{background:var(--soft)}.dots button.flag{border-color:var(--orange);border-width:2px}.dots button.cur{outline:2px solid var(--forest)}
+.result{text-align:center;padding:24px 0}
+.result .big{font:600 64px/1 Fraunces,serif}
+
+/* recall */
+.flash{perspective:1200px;max-width:560px;margin:20px auto}
+.flash .inner{min-height:240px;border-radius:18px;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;text-align:center;padding:26px;font-size:18px;cursor:pointer}
+.flash .term{font:600 28px Fraunces,serif}
+
+/* diagram classes */
+.sv-t{font:500 14px Inter,sans-serif;fill:var(--ink)}
+.sv-s{font:500 12.5px Inter,sans-serif;fill:var(--mute)}
+.sv-h{font:600 15px Fraunces,serif;fill:var(--ink)}
+.sv-l{stroke:var(--ink);stroke-width:1.2;fill:none}
+.sv-a{stroke:var(--orange);stroke-width:2.5;fill:none}
+.sv-o{stroke:var(--ink);stroke-width:1.2}
+.f-bark{fill:var(--f-bark)}.f-phloem{fill:var(--f-phloem)}.f-camb{fill:var(--f-camb)}.f-sap{fill:var(--f-sap)}.f-heart{fill:var(--f-heart)}
+.f-leaf{fill:var(--f-leaf)}.f-leaf2{fill:var(--f-leaf2)}.f-water{fill:var(--f-water)}.f-soil{fill:var(--f-soil)}.f-sky{fill:var(--f-sky)}
+.f-paper{fill:var(--paper)}.f-ink{fill:var(--ink)}.f-or{fill:var(--orange)}.f-moss{fill:var(--moss)}.f-forest{fill:var(--forest)}.f-mute{fill:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;width:max-content;max-width:90vw;text-align:center;transform:translateX(-50%);background:var(--forest);color:#F4EFE3;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.25);animation:pop .35s ease}
+@keyframes pop{from{transform:translate(-50%,20px);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.foot{margin-top:40px;font-size:13px;color:var(--mute)}
+
+.modal{position:fixed;inset:0;z-index:60;background:rgba(10,20,14,.55);display:grid;place-items:center;padding:16px}.modal .card{max-width:440px;width:100%}
+</style></head>
+<body><header class="hud" id="hud"></header><main class="wrap" id="main"><p style="padding:40px 0">Loading your field guide…</p></main>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1F3D2B"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="Game-style study app for the ISA Certified Arborist exam.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>window.UNITS=[];</script>
+<script>/* unit01.js */
+/* Unit 1 — Tree Biology (ISA domain: Tree Biology, 11%). Source: ISA Arborists' Certification Study Guide (2022), Chapter 1. Original wording. */
+(()=>{
+const T=(x,y,s,c="sv-t",a="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${s}</text>`;
+const L=(x1,y1,x2,y2,c="sv-l")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"/>`;
+const AR=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E8742C"/></marker></defs>`;
+const A=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="sv-a" marker-end="url(#ah)"/>`;
+const svg=(w,h,body,label)=>`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${AR}${body}</svg>`;
+const dots=(x0,y0,w,h,n,rmin,rmax,seed,cls="f-paper")=>{let s="",r=seed;const rnd=()=>(r=(r*9301+49297)%233280)/233280;for(let i=0;i<n;i++){s+=`<circle cx="${(x0+rnd()*w).toFixed(1)}" cy="${(y0+rnd()*h).toFixed(1)}" r="${(rmin+rnd()*(rmax-rmin)).toFixed(1)}" class="${cls} sv-o" stroke-width=".6"/>`}return s};
+const crown=(cx,cy,rx,ry)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="f-leaf"/><ellipse cx="${cx-rx*.35}" cy="${cy-ry*.25}" rx="${rx*.45}" ry="${ry*.45}" class="f-leaf2" opacity=".55"/>`;
+
+/* ---------- visuals ---------- */
+const V={};
+V.meristem=svg(700,340,`
+<rect x="0" y="250" width="700" height="90" class="f-soil" opacity=".55"/>
+${crown(170,110,120,85)}<rect x="158" y="150" width="24" height="105" class="f-bark"/>
+<path d="M170 250 C140 280 90 290 50 300 M170 250 C200 285 250 295 300 300 M170 252 L168 320" class="sv-l" stroke-width="5" stroke="var(--f-bark)"/>
+<circle cx="170" cy="30" r="7" class="f-or"/><circle cx="60" cy="95" r="7" class="f-or"/><circle cx="282" cy="100" r="7" class="f-or"/>
+<circle cx="50" cy="300" r="7" class="f-or"/><circle cx="300" cy="300" r="7" class="f-or"/><circle cx="168" cy="322" r="7" class="f-or"/>
+${A(170,22,170,4)}${A(168,328,168,338)}
+${T(330,30,"Apical meristems","sv-h")}${T(330,50,"at every shoot tip (inside buds)")}${T(330,68,"and root tip (under the root cap)")}
+${T(330,88,"→ PRIMARY growth: longer, taller","sv-t")}
+<circle cx="620" cy="200" r="70" class="f-sap sv-o"/><circle cx="620" cy="200" r="58" class="f-heart" opacity=".55"/>
+<circle cx="620" cy="200" r="70" fill="none" stroke="#E8742C" stroke-width="4"/><circle cx="620" cy="200" r="78" fill="none" class="sv-o" stroke-width="10" stroke="var(--f-bark)"/>
+${A(620,118,610,96)}${A(620,282,610,304)}
+${T(330,150,"Lateral meristems","sv-h")}${T(330,170,"vascular cambium (orange ring)")}${T(330,188,"cork cambium (makes bark)")}
+${T(330,210,"→ SECONDARY growth: thicker","sv-t")}${T(620,328,"trunk cross-section","sv-s","middle")}
+`,"Apical meristems at shoot and root tips make primary growth; the cambium ring in the trunk makes secondary growth");
+
+V.layers=svg(800,320,`
+<circle cx="160" cy="160" r="140" class="f-bark"/><circle cx="160" cy="160" r="122" class="f-phloem"/><circle cx="160" cy="160" r="114" class="f-camb"/>
+<circle cx="160" cy="160" r="110" class="f-sap"/>${[96,82,68].map(r=>`<circle cx="160" cy="160" r="${r}" fill="none" class="sv-o" opacity=".35"/>`).join("")}
+<circle cx="160" cy="160" r="58" class="f-heart"/>${[44,30].map(r=>`<circle cx="160" cy="160" r="${r}" fill="none" class="sv-o" opacity=".35"/>`).join("")}<circle cx="160" cy="160" r="5" class="f-ink"/>
+${L(290,105,390,40)}${T(396,44,"1 Outer bark — corky, waxy; lenticels let gases in")}
+${L(277,140,390,82)}${T(396,86,"2 Phloem (inner bark) — sugars, ACTIVE transport")}
+${L(272,160,390,124)}${T(396,128,"3 Cambium — thin layer: xylem in, phloem out")}
+${L(255,190,390,166)}${T(396,170,"4 Sapwood — living xylem, conducts water")}
+${L(205,190,390,208)}${T(396,212,"5 Heartwood — no living cells, support only")}
+${L(165,160,390,250)}${T(396,254,"6 Pith — the center")}
+${A(10,20,135,120)}${T(14,14,"saw cuts in this order","sv-s")}
+`,"Trunk cross-section from outside in: outer bark, phloem, cambium, sapwood, heartwood, pith");
+
+const ring=(x,lab,kind)=>{let s=`<rect x="${x}" y="40" width="180" height="200" rx="8" class="f-sap sv-o"/>`;
+ for(let b=0;b<3;b++){const y0=48+b*64;s+=L(x,y0+62,x+180,y0+62);
+  if(kind==="ring")s+=dots(x+8,y0+4,164,18,14,4,6,7+b)+dots(x+8,y0+26,164,30,22,1.2,2,11+b);
+  if(kind==="diff")s+=dots(x+8,y0+4,164,52,34,2.2,2.8,5+b);
+  if(kind==="non"){for(let i=0;i<16;i++)for(let j=0;j<6;j++)s+=`<rect x="${x+6+i*10.5}" y="${y0+4+j*9.5}" width="8" height="7.5" class="f-paper sv-o" stroke-width=".5"/>`}}
+ return s+T(x+90,262,lab,"sv-h","middle")};
+V.porous=svg(640,320,`${ring(20,"Ring porous","ring")}${ring(230,"Diffuse porous","diff")}${ring(440,"Nonporous","non")}
+${T(110,284,"oak · elm · ash","sv-s","middle")}${T(110,300,"big spring vessels, small later","sv-s","middle")}
+${T(320,284,"maple · planetree · linden · beech","sv-s","middle")}${T(320,300,"even-sized vessels all season","sv-s","middle")}
+${T(530,284,"conifers (gymnosperms)","sv-s","middle")}${T(530,300,"tracheids only, no vessels","sv-s","middle")}
+${T(20,26,"one growth ring per band → earlywood on top, latewood below","sv-s")}`,"Three wood types: ring porous, diffuse porous and nonporous");
+
+V.flow=svg(640,340,`
+<rect x="0" y="262" width="640" height="78" class="f-soil" opacity=".5"/>
+${crown(200,95,150,80)}<rect x="186" y="150" width="28" height="115" class="f-bark"/>
+<path d="M200 262 C160 290 110 300 70 305 M200 262 C240 292 290 300 330 305" stroke="var(--f-bark)" stroke-width="6" fill="none"/>
+<line x1="192" y1="300" x2="192" y2="140" stroke="var(--f-water)" stroke-width="6" marker-end="url(#ah)"/>
+<line x1="208" y1="140" x2="208" y2="300" stroke="#E8742C" stroke-width="6" stroke-dasharray="10 5"/>
+<circle cx="120" cy="80" r="16" class="f-leaf2 sv-o"/>${T(98,58,"source","sv-t")}
+<circle cx="300" cy="140" r="12" class="f-or"/>${T(318,144,"sink: fruit / new shoot")}
+<circle cx="300" cy="305" r="12" class="f-or"/>${T(318,326,"sink: roots (growth, storage)")}
+${T(400,40,"Xylem — water up","sv-h")}${T(400,60,"passive; pulled by transpiration")}
+${T(400,96,"Phloem — sugars to sinks","sv-h")}${T(400,116,"active; source → sink, either")}${T(400,134,"direction; most is used near")}${T(400,152,"where it was made")}
+<circle cx="520" cy="230" r="44" class="f-sap sv-o"/>${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return L(520,230,520+44*Math.cos(r),230+44*Math.sin(r),"sv-l")}).join("")}
+${T(400,206,"Rays = radial","sv-h")}${T(400,226,"spokes of parenchyma")}`,"Xylem carries water up, phloem carries sugars from source to sinks, rays move material sideways");
+
+V.twig=svg(730,360,`
+<rect x="86" y="40" width="18" height="300" rx="8" class="f-bark"/>
+<path d="M95 40 C82 28 86 10 95 2 C104 10 108 28 95 40Z" class="f-heart sv-o"/>
+${L(84,120,106,120)}${L(84,126,106,126)}${L(84,132,106,132)}
+<path d="M104 90 C116 84 120 74 116 66 C108 70 104 80 104 90Z" class="f-heart sv-o"/><ellipse cx="102" cy="96" rx="6" ry="3" class="f-mute"/>
+<path d="M86 200 C74 194 70 184 74 176 C82 180 86 190 86 200Z" class="f-heart sv-o"/><ellipse cx="88" cy="206" rx="6" ry="3" class="f-mute"/>
+${[160,230,260,300].map(y=>`<ellipse cx="${y%2?92:98}" cy="${y}" rx="2" ry="4" class="f-ink" opacity=".5"/>`).join("")}
+${L(106,20,170,20)}${T(176,24,"terminal (apical) bud")}${L(118,72,170,64)}${T(176,68,"lateral (axillary) bud")}
+${L(106,96,170,104)}${T(176,108,"leaf scar at a node")}${L(106,126,170,146)}${T(176,150,"bud-scale scars")}${T(176,166,"(one year's growth)","sv-s")}
+${L(84,96,30,96)}${L(84,200,30,200)}${L(30,96,30,200)}<text x="20" y="148" class="sv-s" text-anchor="middle" transform="rotate(-90 20 148)">internode</text>${L(100,230,170,236)}${T(176,240,"lenticels")}
+<path d="M420 340 L420 40" stroke="var(--f-bark)" stroke-width="56"/>
+<path d="M440 210 C490 170 540 140 620 110 L630 140 C560 160 500 190 448 245Z" class="f-bark"/>
+<path d="M447 205 C462 200 472 220 470 244" stroke="var(--f-heart)" stroke-width="10" fill="none"/>
+<path d="M449 196 C466 182 480 172 498 164" stroke="var(--ink)" stroke-width="3" fill="none" stroke-dasharray="1 5" stroke-linecap="round"/>
+${L(476,178,500,112)}${T(470,104,"branch bark ridge","sv-t")}${L(470,236,540,268)}${T(546,272,"branch collar (bulge)")}
+${T(400,30,"Branch union","sv-h","middle")}${T(500,320,"Included bark = bark trapped","sv-s")}${T(500,336,"in the union → weak attachment","sv-s")}`,"Twig anatomy and the branch union with its branch bark ridge and branch collar");
+
+V.leaf=svg(740,330,`
+<rect x="40" y="40" width="560" height="10" class="f-water" opacity=".55"/>${T(610,50,"cuticle","sv-s")}
+<rect x="40" y="50" width="560" height="22" class="f-leaf2 sv-o"/>${T(610,66,"upper epidermis","sv-s")}
+${Array.from({length:23},(_,i)=>`<rect x="${44+i*24}" y="76" width="20" height="70" rx="9" class="f-leaf sv-o" stroke-width=".7"/>`).join("")}${T(610,114,"palisade","sv-s")}
+${dots(44,152,550,80,48,7,12,3,"f-leaf2")}${T(610,192,"spongy layer","sv-s")}
+<circle cx="300" cy="190" r="22" class="f-water" opacity=".6"/>${T(300,194,"vein","sv-s","middle")}
+<rect x="40" y="238" width="560" height="22" class="f-leaf2 sv-o"/>${T(610,254,"lower epidermis","sv-s")}
+<ellipse cx="200" cy="249" rx="12" ry="8" class="f-leaf sv-o"/><ellipse cx="226" cy="249" rx="12" ry="8" class="f-leaf sv-o"/><rect x="210" y="244" width="6" height="10" class="f-paper"/>
+${A(170,320,206,262)}${T(80,316,"CO₂ in")}${A(230,262,280,316)}${T(286,316,"O₂ + water vapor out")}
+${T(150,290,"stomate between two guard cells","sv-t")}
+${T(40,26,"Leaf cross-section — most stomata are on the underside","sv-h")}`,"Leaf cross-section showing cuticle, palisade and spongy layers, and a stomate with guard cells on the underside");
+
+V.roots=svg(690,330,`
+<rect x="0" y="150" width="640" height="180" class="f-soil" opacity=".45"/>
+<rect x="0" y="150" width="640" height="42" class="f-soil" opacity=".55"/>
+${crown(320,70,90,58)}<rect x="310" y="105" width="20" height="48" class="f-bark"/>
+<path d="M320 152 C260 168 160 172 30 176 M320 152 C380 168 480 172 610 176 M320 152 C290 175 220 186 140 190 M320 154 C350 176 420 186 500 190" stroke="var(--f-bark)" stroke-width="4" fill="none"/>
+${[160,240,420,480].map(x=>`<path d="M${x} 172 L${x+4} 250" stroke="var(--f-bark)" stroke-width="3"/>`).join("")}
+${L(230,30,230,150)}${L(410,30,410,150)}${T(320,24,"crown (drip line)","sv-s","middle")}
+${L(30,300,610,300)}${T(320,318,"roots often reach 2–3× the crown radius","sv-t","middle")}
+${T(10,172,"top 30 cm (12 in): most absorbing roots","sv-s")}${T(440,240,"sinker roots","sv-s")}${T(250,145,"root crown / trunk flare","sv-s","end")}
+<circle cx="560" cy="80" r="44" class="f-paper sv-o"/><path d="M528 80 C548 60 572 100 594 78" stroke="var(--f-bark)" stroke-width="3" fill="none"/>
+${[0,1,2,3,4,5].map(i=>`<path d="M${534+i*10} 82 q4 ${8+i%2*6} ${10} ${4}" stroke="var(--orange)" stroke-width="1.4" fill="none"/>`).join("")}
+${T(560,140,"mycorrhizae: fungus + root","sv-s","middle")}`,"Roots spread wide and shallow, mostly in the top 30 cm, often to two or three times the crown radius");
+
+V.energy=svg(640,320,`
+<rect x="20" y="30" width="290" height="150" rx="14" class="f-leaf2" opacity=".55"/><rect x="330" y="30" width="290" height="150" rx="14" class="f-phloem" opacity=".45"/>
+${T(165,58,"Photosynthesis","sv-h","middle")}${T(165,84,"CO₂ + water + light","sv-t","middle")}${T(165,104,"↓ in chloroplasts","sv-s","middle")}${T(165,126,"sugars (photosynthate) + O₂","sv-t","middle")}${T(165,156,"needs light · leaves · stores energy","sv-s","middle")}
+${T(475,58,"Respiration","sv-h","middle")}${T(475,84,"sugars + O₂","sv-t","middle")}${T(475,104,"↓ in every living cell","sv-s","middle")}${T(475,126,"energy + CO₂ + water","sv-t","middle")}${T(475,156,"day AND night · releases energy","sv-s","middle")}
+<rect x="20" y="200" width="600" height="104" rx="14" class="f-sky sv-o"/>
+${T(40,226,"Water moves from HIGH water potential to LOW","sv-h")}
+<rect x="40" y="244" width="140" height="44" rx="8" class="f-water" opacity=".55"/>${T(110,270,"moist soil (high)","sv-t","middle")}
+${A(186,266,248,266)}<rect x="254" y="244" width="120" height="44" rx="8" class="f-sap"/>${T(314,270,"root cells","sv-t","middle")}
+${A(380,266,440,266)}${T(448,262,"leaves → air (lowest)","sv-t")}${T(448,282,"transpiration pull","sv-s")}`,"Photosynthesis stores energy and respiration releases it; water moves from high to low water potential");
+
+V.form=svg(640,330,`
+<rect x="0" y="290" width="640" height="40" class="f-soil" opacity=".5"/>
+<path d="M150 40 L215 270 L85 270Z" class="f-leaf"/><path d="M150 40 L180 270 L120 270Z" class="f-leaf2" opacity=".5"/><rect x="143" y="250" width="14" height="42" class="f-bark"/>
+<line x1="150" y1="40" x2="150" y2="250" stroke="var(--f-bark)" stroke-width="3"/>
+${T(150,316,"Excurrent: strong central leader","sv-t","middle")}${T(150,24,"conifers, sweetgum, young trees","sv-s","middle")}
+${crown(450,140,140,95)}<rect x="440" y="200" width="20" height="92" class="f-bark"/><path d="M450 210 L390 140 M450 210 L520 130 M450 220 L450 120" stroke="var(--f-bark)" stroke-width="5" fill="none"/>
+${T(450,316,"Decurrent: laterals catch up, round crown","sv-t","middle")}${T(450,24,"most mature broadleaf trees","sv-s","middle")}
+<line x1="300" y1="70" x2="300" y2="200" stroke="#E8742C" stroke-width="3" marker-end="url(#ah)"/>${T(306,90,"auxin ↓","sv-t")}${T(306,108,"from shoot tips","sv-s")}
+<line x1="320" y1="285" x2="320" y2="215" stroke="var(--f-water)" stroke-width="3" marker-end="url(#ah)"/>${T(326,270,"cytokinin ↑","sv-t")}${T(326,288,"from roots","sv-s")}`,"Excurrent and decurrent growth forms with auxin moving down from shoot tips and cytokinin moving up from roots");
+
+V.codit=svg(730,340,`
+<rect x="40" y="40" width="120" height="270" rx="10" class="f-sap sv-o"/>
+<path d="M60 160 L140 160 L140 190 L60 190Z" class="f-bark"/>${T(100,180,"wound","sv-s","middle")}
+<path d="M100 150 L100 70" class="sv-a" marker-end="url(#ah)"/><path d="M100 200 L100 280" class="sv-a" marker-end="url(#ah)"/>
+${T(100,330,"side view · Wall 1","sv-t","middle")}${T(100,60,"up & down","sv-s","middle")}
+<circle cx="380" cy="190" r="125" class="f-sap sv-o"/>${[105,85,65,45].map(r=>`<circle cx="380" cy="190" r="${r}" fill="none" class="sv-o" opacity=".35"/>`).join("")}
+<path d="M380 190 L330 75 A125 125 0 0 1 430 75Z" class="f-heart" opacity=".85"/>
+<path d="M330 80 A118 118 0 0 1 430 80" fill="none" stroke="#2F7D3A" stroke-width="8"/>
+<path d="M343 108 A90 90 0 0 1 417 108" fill="none" stroke="var(--f-water)" stroke-width="5"/>
+<line x1="380" y1="190" x2="328" y2="72" stroke="#B23A2A" stroke-width="4"/><line x1="380" y1="190" x2="432" y2="72" stroke="#B23A2A" stroke-width="4"/>
+${T(380,52,"Wall 4 · barrier zone (new wood)","sv-t","middle")}
+${L(395,112,520,150)}${T(526,154,"Wall 2 · inward")}${L(420,140,520,190)}${T(526,194,"Wall 3 · sideways (rays)")}
+${T(526,226,"Walls 1–3 = reaction zone","sv-s")}${T(526,246,"Wall 1 weakest","sv-s")}${T(526,266,"Wall 4 strongest","sv-s")}
+${T(380,334,"cross-section · decay boxed in","sv-t","middle")}`,"CODIT model: Wall 1 resists up-and-down spread, Wall 2 inward, Wall 3 sideways, Wall 4 is the barrier zone of new wood");
+
+V.palm=svg(700,350,`
+<circle cx="130" cy="120" r="90" class="f-sap sv-o"/>${[75,60,45,30].map(r=>`<circle cx="130" cy="120" r="${r}" fill="none" class="sv-o" opacity=".4"/>`).join("")}<circle cx="130" cy="120" r="90" fill="none" stroke="#E8742C" stroke-width="5"/>
+${T(130,236,"Eudicot tree","sv-h","middle")}${T(130,256,"cambium + growth rings","sv-s","middle")}${T(130,272,"gets wider every year","sv-s","middle")}
+<circle cx="350" cy="120" r="90" class="f-sap sv-o"/>${(()=>{let s="",r=9;const rn=()=>(r=(r*9301+49297)%233280)/233280;for(let i=0;i<45;i++){const a=rn()*6.283,d=Math.sqrt(rn())*68;s+=`<circle cx="${(350+d*Math.cos(a)).toFixed(1)}" cy="${(120+d*Math.sin(a)).toFixed(1)}" r="3" class="f-heart"/>`}return s})()}${(()=>{let s="";for(let i=0;i<60;i++){const a=i/60*Math.PI*2;s+=`<circle cx="${(350+80*Math.cos(a)).toFixed(1)}" cy="${(120+80*Math.sin(a)).toFixed(1)}" r="3.2" class="f-heart"/>`}return s})()}
+${T(350,236,"Palm (monocot)","sv-h","middle")}${T(350,256,"scattered bundles, no cambium","sv-s","middle")}${T(350,272,"no rings · no added girth","sv-s","middle")}
+<rect x="530" y="110" width="22" height="190" rx="6" class="f-bark"/>
+${[-60,-30,0,30,60,90,-90].map(a=>`<path d="M541 110 q${Math.sin(a*Math.PI/180)*50} ${-30-Math.cos(a*Math.PI/180)*20} ${Math.sin(a*Math.PI/180)*80} ${10-Math.cos(a*Math.PI/180)*40}" stroke="var(--f-leaf)" stroke-width="7" fill="none" stroke-linecap="round"/>`).join("")}
+<circle cx="541" cy="108" r="8" class="f-or"/>${L(549,108,600,70)}${T(560,64,"one bud (heart)","sv-s")}
+${[0,1,2,3,4].map(i=>`<path d="M${532+i*5} 300 l${-14+i*7} 22" stroke="var(--f-bark)" stroke-width="2"/>`).join("")}${T(541,344,"root initiation zone","sv-s","middle")}`,"Eudicot stem with cambium and rings beside a palm stem with scattered vascular bundles and a single bud");
+
+/* ---------- lesson parts ---------- */
+const parts=[
+{id:"p1",title:"Cells, meristems & how trees grow",intro:"Every tree is built the same way: cells → tissues → organs → the whole tree. New cells only come from special growth zones called <b>meristems</b>. Learn where they are and you understand every pruning and planting rule that follows.",
+points:["<b>Trees have five organs:</b> leaves, stems, roots, flowers, and cones or fruit.","<b>Primary growth</b> = getting longer (height, root length). It happens at <b>apical meristems</b> in shoot tips (inside buds) and root tips (protected by a <b>root cap</b>).","<b>Secondary growth</b> = getting thicker. It comes from two <b>lateral meristems</b>: the <b>vascular cambium</b> and the <b>cork cambium</b>.","The vascular cambium is a thin sheath just under the bark. It makes <b>xylem to the inside</b> and <b>phloem to the outside</b>.","The cork cambium makes the outer protective tissue (periderm), which becomes bark.","Cell walls get strength from <b>cellulose</b> fibers set in <b>lignin</b> — think rebar in concrete. That is what lets trees grow tall.","Buds without protective scales are <b>naked buds</b> (a few temperate trees, most tropical trees).","<b>Palms are the exception:</b> no cambium, so no secondary growth."],
+trap:"\"Which tissue makes the trunk wider?\" → the <b>cambium</b>. Not pith, epidermis or cortex. And remember the direction: xylem goes <b>in</b>, phloem goes <b>out</b>.",
+takeaway:"Tips grow longer (apical meristems); the cambium grows thicker. Xylem in, phloem out.",
+visual:V.meristem,caption:"Orange dots = apical meristems (primary growth). The orange ring = vascular cambium (secondary growth).",
+check:[{q:"Which tissue is responsible for a tree's increase in trunk diameter?",o:["Vascular cambium","Apical meristem","Pith","Cortex"],a:0,ex:"The vascular cambium is a lateral meristem; it adds xylem inside and phloem outside, so the stem gets thicker."},
+{q:"Primary growth happens mainly at the…",o:["shoot and root tips","cork cambium","heartwood","branch collar"],a:0,ex:"Apical meristems at shoot and root tips make stems and roots longer — that is primary growth."}]},
+
+{id:"p2",title:"Bark to pith: the layers of a trunk",intro:"If you cut into a trunk with a saw or a drill, you pass through the layers in a fixed order. This is one of the most-tested facts in the whole domain.",
+points:["Order from outside in: <b>outer bark → phloem (inner bark) → cambium → xylem (sapwood → heartwood) → pith</b>.","<b>Outer bark</b> is corky tissue soaked with wax and oils to cut water loss. It moderates temperature and resists injury.","<b>Lenticels</b> are small openings in bark and twigs for gas exchange (oxygen and CO₂).","<b>Sapwood</b> is active xylem: it conducts water and has many living parenchyma cells.","<b>Heartwood</b> is old xylem that no longer conducts water and has <b>no living cells</b>. It still gives mechanical support, can resist microorganisms, and stores carbon. It plays no physiological role.","Heartwood is sometimes darker than sapwood — but not always.","Old phloem gets crushed; its cell contents are reabsorbed and its walls become part of the bark."],
+trap:"The classic question: a chain saw passes through <b>bark, phloem, cambium, xylem</b>. Wrong answers swap phloem and cambium — the cambium is <b>between</b> phloem and xylem.",
+takeaway:"B-P-C-X: Bark, Phloem, Cambium, Xylem. Sapwood is alive and conducting; heartwood is dead and supporting.",
+visual:V.layers,caption:"The cambium (orange) sits between phloem and xylem. Rings mark yearly growth.",
+check:[{q:"Drilling into a trunk, you pass through which layers, in order?",o:["Bark, phloem, cambium, xylem","Bark, cambium, phloem, xylem","Bark, cambium, xylem, phloem","Bark, xylem, phloem, cambium"],a:0,ex:"Phloem is the inner bark; the cambium lies between phloem and xylem."},
+{q:"Heartwood differs from sapwood because heartwood…",o:["contains no living cells and no longer conducts water","conducts most of the tree's water","is where the cambium is located","stores sugars made in the leaves"],a:0,ex:"Heartwood is non-conducting xylem with no living cells; it still provides support."}]},
+
+{id:"p3",title:"Xylem: what wood does and how it's built",intro:"Xylem is wood. It isn't just plumbing — it does four jobs, and its cell types explain why oaks, maples and pines look different in cross-section.",
+points:["<b>Four jobs of xylem:</b> (1) conduct water and dissolved minerals (sap), (2) mechanical support, (3) store carbohydrate as starch, (4) defend against the spread of dysfunction, disease and decay.","Xylem is a mix of dead cells (walls of cellulose, hemicellulose and lignin) and living <b>parenchyma</b> cells.","<b>Gymnosperms</b> (pines, spruces): wood is mostly <b>tracheids</b> — closed-ended, dead, pointed cells that both conduct water and give support — plus few parenchyma cells.","<b>Eudicots</b> (maples, oaks): <b>vessel elements</b>, fibers and parenchyma. Vessels are open-ended tubes, like stacked straws, and conduct water far more efficiently than tracheids.","Angiosperms have <b>more parenchyma</b> than gymnosperms.","<b>Ring porous</b> (oak, elm, ash): wide vessels in spring, narrow later. <b>Diffuse porous</b> (maple, planetree, linden, beech): even-sized vessels all season. Conifers have no vessels: <b>nonporous</b>.","<b>Growth rings</b> show because <b>earlywood</b> cells are larger than <b>latewood</b> cells. Tropical trees may not form annual rings; palms form none."],
+table:`<table class="mini"><thead><tr><th>Cell</th><th>Alive?</th><th>Main job</th></tr></thead><tbody><tr><td>Tracheid</td><td>Dead</td><td>Water + support (conifers)</td></tr><tr><td>Vessel element</td><td>Dead</td><td>Water, very efficient (broadleaf)</td></tr><tr><td>Fiber</td><td>Dead</td><td>Support</td></tr><tr><td>Parenchyma</td><td>Living</td><td>Storage + defense</td></tr></tbody></table>`,
+trap:"Rings are visible because of <b>earlywood vs latewood</b> cell differences — not because rays separate them, and not only in angiosperms (conifers have rings too).",
+takeaway:"Xylem: conduct, support, store, defend. Ring porous = oak/elm/ash. Diffuse porous = maple/planetree/linden.",
+visual:V.porous,caption:"Big spring pores mark ring-porous wood; evenly spread pores mark diffuse-porous wood; conifers have tracheids only.",
+check:[{q:"Which group are all ring-porous trees?",o:["Oak, elm, ash","Maple, linden, planetree","Pine, spruce, fir","Beech, maple, birch"],a:0,ex:"Oak, elm and ash make large vessels early in the season and small ones later."},
+{q:"Growth rings are visible mainly because…",o:["earlywood and latewood cells differ in size and density","rays separate each year's wood","heartwood is darker than sapwood","the cambium stops working every winter for good"],a:0,ex:"Cells made early in the season are larger than those made later, so each year's boundary shows."}]},
+
+{id:"p4",title:"Phloem, rays, sources & sinks",intro:"Water goes up in the xylem. Food goes wherever it's needed in the phloem. Rays connect the two sideways.",
+points:["<b>Phloem</b> moves photosynthates (sugars) through the tree. Phloem transport is <b>active</b> — it uses energy. Xylem transport is <b>passive</b>.","<b>Source</b> = a part that makes more sugar than it uses (mature green leaves). <b>Sink</b> = a part that uses more than it makes (roots, fruit, new shoots, young leaves).","Sugar moves <b>source → sink</b>, and can move up <b>or</b> down. Most photosynthate is used or stored near where it was made — it does not all go to the roots.","Xylem and phloem flow along the stem = <b>axial (longitudinal) transport</b>.","<b>Rays</b> are ribbons of living parenchyma running out from the center like bicycle spokes, across the xylem and into the phloem. They do <b>radial transport</b>, store starch, and help restrict decay.","Each branch is fairly <b>autonomous</b> — it makes and stores enough carbohydrate to support itself."],
+trap:"\"Leaves send all sugar to the roots\" is a myth the exam likes to test. Most is used or stored close by; movement goes from source to sink, in either direction.",
+takeaway:"Xylem: water up, passive. Phloem: sugar source→sink, active. Rays: sideways, storage, defense.",
+visual:V.flow,caption:"Blue = xylem water moving up. Dashed orange = phloem sugar moving to sinks. Right: rays as radial spokes.",
+check:[{q:"In phloem transport, a 'sink' is a plant part that…",o:["uses more carbohydrate than it produces","produces more carbohydrate than it uses","only stores water","has stopped growing"],a:0,ex:"Sinks (roots, fruit, new shoots, young leaves) consume more than they make."}]},
+
+{id:"p5",title:"Buds, twigs & the branch union",intro:"Buds hold the growing points. The way a branch attaches to a trunk is the foundation of every correct pruning cut you'll learn in the Pruning unit.",
+points:["<b>Terminal (apical) bud</b>: at the shoot tip; usually the most active. <b>Axillary (lateral) buds</b>: along the stem; often held back.","<b>Apical dominance</b>: the terminal bud chemically suppresses lateral buds on the same shoot. Remove the terminal bud and laterals may start growing.","<b>Adventitious buds</b> form where meristems normally aren't — on stems or roots. Quaking aspen groves sprout from adventitious buds on shared roots.","<b>Latent buds</b> stay suppressed under the bark, sometimes for years. Triggered by injury or more light, they grow into <b>epicormic shoots</b> (sprouts) — a common result of over-pruning or storms.","<b>Node</b> = where leaves and buds attach. <b>Internode</b> = the stem between nodes — useful for diagnosis.","<b>Bud-scale scars</b> mark the end of each year's growth, so you can measure annual twig elongation.","At the branch union, yearly layers form a bulge: the <b>branch collar</b>. The raised line of bark in the crotch is the <b>branch bark ridge</b>, an outside sign of dense, whirled wood inside.","<b>Included bark</b> is bark trapped inside the union. It weakens the attachment."],
+trap:"If the terminal bud is removed, <b>growth may be stimulated in lateral buds</b>. Watch for distractors like \"the branch will die back\" or \"flowering is stimulated\".",
+takeaway:"Terminal bud rules (apical dominance). Lose it and laterals take off. Collar + branch bark ridge = strong union; included bark = weak.",
+visual:V.twig,caption:"Left: a twig with buds, scars and lenticels. Right: a branch union showing the branch bark ridge and collar.",
+check:[{q:"Shoots that grow from latent buds after heavy pruning are called…",o:["epicormic shoots","terminal shoots","root suckers from mycorrhizae","internodes"],a:0,ex:"Latent buds released by injury or increased light produce epicormic shoots (sprouts)."},
+{q:"Included bark in a branch union usually…",o:["weakens the attachment","strengthens the attachment","has no effect on strength","forms the branch collar"],a:0,ex:"Bark trapped in the union prevents the normal strong wood connection."}]},
+
+{id:"p6",title:"Leaves: food factories & water valves",intro:"Leaves do two big jobs: make food (photosynthesis) and lose water (transpiration), which cools the leaf and pulls water up the tree.",
+points:["Leaf cells hold <b>chloroplasts</b> containing <b>chlorophyll</b>, the green pigment that absorbs light.","The <b>cuticle</b> is a waxy outer layer that limits drying out (desiccation).","<b>Stomata</b> (mostly on the leaf underside) control gas exchange: CO₂ in, oxygen and water vapor out.","Each stomate is opened and closed by two <b>guard cells</b>, responding to light, temperature, humidity and cell turgor. Stomata usually open in light and close in dark.","<b>Veins</b> (vascular bundles) carry xylem and phloem in the leaf.","<b>Deciduous</b> trees shed leaves periodically (usually yearly); <b>evergreens</b> keep leaves more than one year.","Leaf drop happens at the <b>abscission zone</b> at the base of the <b>petiole</b> (leaf stalk). It (1) lets the leaf fall and (2) seals the spot against drying and pathogens.","<b>Fall color</b>: chlorophyll breaks down, unmasking or producing <b>carotenoids</b> (yellow, orange) and <b>anthocyanins</b> (red, purple). Short sunny days and cold nights boost color."],
+trap:"Petiole = leaf stalk. Lenticel = opening in bark (not in leaves). Stomata = openings in leaves. The exam mixes these up in matching-style questions.",
+takeaway:"Chlorophyll catches light; cuticle saves water; stomata + guard cells trade gases; abscission zone drops leaves.",
+visual:V.leaf,caption:"Cross-section of a leaf. Gas exchange happens at stomata on the underside.",
+check:[{q:"The waxy layer that reduces water loss from a leaf is the…",o:["cuticle","petiole","lenticel","phloem"],a:0,ex:"The cuticle covers the leaf surface and limits desiccation."},
+{q:"Red and purple fall colors come mainly from…",o:["anthocyanins","chlorophyll","carotenoids only","lignin"],a:0,ex:"Anthocyanins give reds and purples; carotenoids give yellows and oranges."}]},
+
+{id:"p7",title:"Roots & mycorrhizae",intro:"Most people picture roots as a mirror image of the crown. Real roots are shallow and wide. That picture drives every construction and planting decision later.",
+points:["<b>Four root functions:</b> anchorage, storage, absorption, conduction.","<b>Absorbing roots</b> are small, fibrous and short-lived; root hairs on them take up water and minerals. The root tip has a meristem behind a <b>root cap</b>.","<b>Most absorbing roots are in the upper 30 cm (12 in) of soil.</b> Lateral roots are near the surface too.","Open-grown roots often reach <b>2–3 times the crown radius</b> — well beyond the drip line.","Soil conditions and available space shape root spread <b>more than genetics</b> does.","<b>Sinker roots</b> grow straight down from laterals for anchorage and deeper water. The young tree's <b>taproot</b> is usually replaced or diverted; <b>few mature trees have taproots</b>.","The <b>root crown (trunk flare)</b> is where roots join the trunk; roots taper quickly (the \"zone of rapid taper\") into long roots 2.5–5 cm (1–2 in) thick.","<b>Mycorrhizae</b> (\"fungus roots\") are a <b>symbiosis</b>: the fungus gets carbohydrate from the tree; the tree gets better water and mineral uptake. They're present in nearly all soils."],
+trap:"\"Most absorbing roots are found in the top 30 cm (12 in) of soil\" and \"few mature trees have taproots\" show up again and again — on biology, planting and construction questions.",
+takeaway:"Shallow and wide: top 30 cm, 2–3× the crown radius. Mycorrhizae = a fungus partnership, not a disease.",
+visual:V.roots,caption:"Roots spread far past the drip line and stay shallow. Inset: mycorrhizal fungi around a root.",
+check:[{q:"Mycorrhizae are…",o:["a symbiotic association between fungi and roots","a root-rot fungus","underground stems that make suckers","cells where photosynthesis happens"],a:0,ex:"Both partners benefit: fungi get carbohydrate; roots get better water and mineral uptake."},
+{q:"Most of a tree's absorbing roots are found…",o:["in the upper 30 cm (12 in) of soil","directly below the trunk, deep down","only inside the drip line","along the taproot"],a:0,ex:"Absorbing roots need oxygen and moisture, which are greatest near the surface."}]},
+
+{id:"p8",title:"Photosynthesis, respiration & water movement",intro:"Three processes run the tree's economy: photosynthesis earns energy, respiration spends it, and transpiration moves water.",
+points:["<b>Photosynthesis</b> (\"putting together with light\"): CO₂ + water + light energy → carbohydrates (sugars), with <b>oxygen</b> released through the stomata. It happens in chloroplasts.","Sugars made are called <b>photosynthates</b>. They become starch, cellulose, lignin, proteins, fats and growth regulators. Extra is stored as <b>starch</b>.","<b>Respiration</b> breaks down carbohydrates to release energy. It does <b>not need light</b> and runs day and night in all living cells.","A tree stays healthy only when photosynthesis exceeds respiration over time. Repeated defoliation (pests, storms) forces the tree to burn stored reserves.","<b>Transpiration</b>: evaporation from leaves cools them and creates a <b>pull</b> that draws water up the xylem from the roots. Most water a tree absorbs is lost this way.","Temperature, humidity, available water, cuticle thickness, leaf hairs and stomata number/position all affect transpiration. Thick cuticles, small or hairy leaves and sunken stomata suit hot, dry sites.","<b>Osmosis</b>: water moves across a membrane from <b>high water potential to low</b>. Pure water has the highest potential; dissolved salts or sugars lower it.","If soil water potential drops below the roots' (for example, from deicing salt or too much fertilizer), water moves <b>out</b> of the roots."],
+trap:"Respiration is <b>independent of light</b>. And if respiration exceeds photosynthesis for a long time, the tree draws down its stored starch — the root of most \"stress spiral\" questions.",
+takeaway:"Photosynthesis makes sugar + O₂ in light. Respiration burns sugar any time. Water flows high → low potential, pulled by transpiration.",
+visual:V.energy,caption:"Top: the two energy processes. Bottom: water moves from high to low water potential.",
+check:[{q:"Which process continues at night?",o:["Respiration","Photosynthesis","Both stop at night","Neither runs in winter or at night"],a:0,ex:"Respiration does not need light, so it runs continuously."},
+{q:"Heavy deicing salt in the soil can cause…",o:["water to move out of the roots","faster water uptake by roots","more photosynthesis","heartwood to form"],a:0,ex:"Salt lowers soil water potential below the root's, so water moves out of the root."}]},
+
+{id:"p9",title:"Growth regulators, tropisms & tree form",intro:"Trees coordinate growth with chemical messengers. They explain apical dominance, why trees bend toward light, and why heavy pruning at planting backfires.",
+points:["A tree's growth is the result of <b>genetic potential × environment</b>. A sweetgum that could reach 46 m in the wild rarely does in a city; 'Red Sunset' and 'Armstrong' red maples look different even side by side.","Five main hormone groups: <b>auxins, gibberellins, cytokinins, ethylene, abscisic acid</b>. They work in tiny amounts and in balance.","<b>Auxins</b> are made mostly in <b>shoot tips</b>, flow downward, help root development, and cause apical dominance. Synthetic auxins root cuttings; some are herbicides.","<b>Cytokinins</b> are made in the <b>roots</b> and drive shoot growth. Auxin and cytokinin balance shoot and root growth.","This is why <b>heavy crown pruning at transplanting doesn't help</b>: removing shoot tips cuts auxin flow, which slows root growth.","<b>Tropism</b> = directional growth in response to a stimulus. <b>Geotropism</b> (gravity: roots down, stems up) and <b>phototropism</b> (toward light).","<b>Excurrent</b> form: strong apical control, one central leader (most conifers, sweetgum, some <i>Araucaria</i>). <b>Decurrent</b>: laterals catch up, round crown.","All trees start excurrent when young; most become more decurrent with age. Shade can make a normally round tree grow upright."],
+trap:"Auxin = shoot tips → roots. Cytokinin = roots → shoots. Expect a question on why removing a third of the crown at planting is <b>not</b> recommended.",
+takeaway:"Shoot-made auxin feeds roots; root-made cytokinin feeds shoots. Excurrent = one leader; decurrent = round crown.",
+visual:V.form,caption:"Excurrent (cone with a leader) vs decurrent (rounded) crowns, with hormone flow between shoots and roots.",
+check:[{q:"Plant growth regulators made mainly in shoot tips that promote root development are…",o:["auxins","cytokinins","carotenoids","anthocyanins"],a:0,ex:"Auxins come from shoot tips; cytokinins come from roots."},
+{q:"A tree with a single strong central leader has what growth form?",o:["Excurrent","Decurrent","Diffuse porous","Adventitious"],a:0,ex:"Excurrent trees keep strong apical control and one leader."}]},
+
+{id:"p10",title:"CODIT: how trees wall off decay",intro:"Trees can't heal — they <b>seal</b>. Alex Shigo's CODIT model (Compartmentalization Of Decay In Trees) describes the four walls a tree builds around a wound. Expect several questions on it.",
+points:["Trees don't replace damaged wood. They <b>compartmentalize</b> — build chemical and physical boundaries to limit the spread of dysfunction and decay. Newer authors read the D as \"damage\" or \"dysfunction\".","<b>Wall 1</b> resists <b>vertical (up and down)</b> spread by plugging vessels or blocking tracheid pits. It's the <b>weakest</b>.","<b>Wall 2</b> resists <b>inward</b> spread, using dense latewood cells and deposited chemicals.","<b>Wall 3</b> resists <b>sideways (around the stem)</b> spread through activated <b>ray cells</b>.","Walls 1, 2 and 3 together form the <b>reaction zone</b>.","<b>Wall 4</b> is the <b>barrier zone</b>: the new wood the cambium forms after the injury. It stops decay moving <b>outward</b> into new growth and is the <b>strongest</b> wall.","Walls 1–3 often fail, so decay can hollow the trunk while the tree stays vigorous in its new outer wood.","The barrier zone is chemically strong but <b>structurally weak</b> (it interrupts the rays), so it can lead to <b>shakes</b> (lengthwise separations along the grain) and cracks."],
+table:`<table class="mini"><thead><tr><th>Wall</th><th>Resists spread…</th><th>How</th><th>Zone</th></tr></thead><tbody><tr><td>1</td><td>Up/down</td><td>Plugged vessels</td><td rowspan="3">Reaction zone</td></tr><tr><td>2</td><td>Inward</td><td>Dense latewood</td></tr><tr><td>3</td><td>Sideways</td><td>Ray cells</td></tr><tr><td>4</td><td>Outward</td><td>New wood after wounding</td><td>Barrier zone</td></tr></tbody></table>`,
+trap:"Weakest = Wall 1; strongest = Wall 4. Wall 4 is the barrier zone; Walls 1–3 are the reaction zone. A hollow tree can still be vigorous.",
+takeaway:"1 up/down (weakest), 2 in, 3 around (rays), 4 out (barrier zone, strongest).",
+visual:V.codit,caption:"Wall 1 shown from the side; Walls 2–4 in cross-section. Decay is boxed in rather than healed.",
+check:[{q:"Which CODIT wall is the strongest?",o:["Wall 4","Wall 1","Wall 2","Wall 3"],a:0,ex:"Wall 4, the barrier zone formed by the cambium after wounding, is strongest."},
+{q:"Which CODIT wall resists the up-and-down spread of decay?",o:["Wall 1","Wall 2","Wall 3","Wall 4"],a:0,ex:"Wall 1 plugs vessels to resist longitudinal spread; it is also the weakest."}]},
+
+{id:"p11",title:"Palms & tropical trees",intro:"Palms break most of the rules you just learned. That contrast makes them an easy source of exam questions.",
+points:["Palms are <b>monocots</b> — biologically closer to grasses than to oaks.","<b>No cambium, no growth rings, no secondary growth.</b> Vascular bundles are scattered through the stem, densest near the edge, wrapped in very strong fibers.","Palms reach their full trunk width during establishment, <b>before</b> the trunk grows tall.","They <b>can't grow over wounds</b> and have no CODIT-like process: trunk wounds are permanent. Many palms still resist decay thanks to their tough fibers.","One growing point — the <b>apical meristem (bud or heart)</b> — makes every new frond and flower. Lose it and that stem dies.","Fronds have a blade, petiole and leaf base. New fronds emerge in the center and push older ones out and down.","Palm roots are <b>adventitious</b>, growing from the <b>root initiation zone</b> at the stem base. Most are in the top 30–45 cm (12–18 in) in a dense <b>root mat</b>. They resprout well when cut, so palms transplant easily.","Tropical trees may lack annual rings and dormancy. Many have <b>buttress roots</b> (support at the trunk base) or <b>aerial roots</b> (support, gas exchange, and making clone plants)."],
+trap:"Any answer that gives palms a cambium, rings, or wound closure is wrong. Damage to the single bud is fatal.",
+takeaway:"Palms: monocot, no cambium, no rings, no CODIT, one bud, adventitious roots from the root initiation zone.",
+visual:V.palm,caption:"A eudicot stem grows rings; a palm stem has scattered bundles and one terminal bud.",
+check:[{q:"A palm's trunk wound will…",o:["remain permanently, because palms can't grow over wounds","close within a few seasons","be walled off by a barrier zone","stimulate cambium growth"],a:0,ex:"Palms have no cambium and no CODIT-like process, so wounds are permanent."},
+{q:"If a palm's single apical bud (heart) is killed…",o:["that stem will die","a new bud forms from the cambium","lateral buds replace it","fronds keep growing from the petioles"],a:0,ex:"All new fronds come from the one apical meristem."}]}
+];
+
+/* ---------- unit question bank (original, ISA exam style: 4-option MC) ---------- */
+const Q=(id,obj,cite,q,o,a,ex,w)=>({id:"u01-"+id,obj,cite,q,o,a,ex,w});
+const C="Study Guide Ch. 1";
+const questions=[
+Q("q01","growth",C+", p. 3–4","Increases in the height of a tree and the length of its roots are called",["primary growth","secondary growth","differentiation","compartmentalization"],0,"Primary growth comes from apical meristems at shoot and root tips.",["","Secondary growth increases thickness.","Differentiation is how new cells specialize.","Compartmentalization is a defense process."]),
+Q("q02","growth",C+", p. 4","The vascular cambium produces",["xylem to the inside and phloem to the outside","phloem to the inside and xylem to the outside","only bark","only heartwood"],0,"Cambium divides in two directions: xylem inward, phloem outward.",["","Reversed directions.","Bark comes from the cork cambium.","Heartwood forms when old sapwood stops conducting."]),
+Q("q03","growth",C+", p. 4","Which tissue gives rise to the outer bark?",["Cork cambium","Vascular cambium","Apical meristem","Pith"],0,"The cork cambium produces the periderm, which becomes bark.",["","The vascular cambium makes xylem and phloem.","Apical meristems make primary growth.","Pith is the central tissue of the stem."]),
+Q("q04","growth",C+", p. 4","In root tips, the apical meristem is protected by the",["root cap","cuticle","bud scales","cork cambium"],0,"A root cap shields the meristem as the root pushes through soil.",["","The cuticle covers leaves.","Bud scales protect shoot meristems.","Cork cambium makes bark."]),
+Q("q05","growth",C+", p. 4","Lignin in plant cell walls mainly provides",["strength and rigidity","green color","water-repelling wax on leaves","a source of nitrogen"],0,"Lignin forms a rigid matrix around cellulose fibers, like concrete around rebar.",["","Color comes from chlorophyll.","Leaf wax is the cuticle.","Lignin is a carbon-based polymer, not a nitrogen source."]),
+Q("q06","anatomy",C+", p. 4","Which is NOT one of the primary functions of xylem?",["Transporting sugars from leaves to roots","Conducting water and minerals","Mechanical support","Storing carbohydrate reserves"],0,"Sugar transport is the phloem's job. Xylem conducts, supports, stores and defends.",["","This is a xylem function.","This is a xylem function.","This is a xylem function."]),
+Q("q07","anatomy",C+", p. 5","The primary water-conducting cells in the wood of oaks and maples are",["vessels","tracheids only","sieve tubes","guard cells"],0,"Angiosperms rely mainly on vessel elements, which conduct water more efficiently than tracheids.",["","Tracheids dominate conifer wood.","Sieve tubes are phloem.","Guard cells control stomata."]),
+Q("q08","anatomy",C+", p. 5","Compared with angiosperms, the wood of gymnosperms such as pine contains",["mostly tracheids and few parenchyma cells","mostly vessels","more parenchyma cells","no water-conducting cells"],0,"Conifer wood is mainly tracheids, with fewer parenchyma cells than broadleaf wood.",["","Conifers lack vessels.","Angiosperms have more parenchyma.","Tracheids conduct water."]),
+Q("q09","anatomy",C+", p. 5","Which tree is diffuse porous?",["Red maple","White oak","American elm","Green ash"],0,"Maples, planetrees, lindens and beech are diffuse porous.",["","Oaks are ring porous.","Elms are ring porous.","Ashes are ring porous."]),
+Q("q10","anatomy",C+", p. 5","The growth rings of many trees",["are visible because of differences between earlywood and latewood","are separated by rays","always contain water-conducting xylem regardless of age","occur in angiosperms but not gymnosperms"],0,"Cells made early in the season are larger than those made later, so each ring's boundary shows.",["","Rays run across rings, not between them.","Old rings become heartwood and stop conducting.","Conifers form rings too."]),
+Q("q11","anatomy",C+", p. 5–6","Growth rings in tropical trees",["may not be annual","are always annual","are always wider than temperate rings","form only in the heartwood"],0,"With steady conditions, tropical trees may form rings that aren't yearly, or none.",["","Ring formation depends on seasonal growth.","No such rule.","Rings form in all xylem."]),
+Q("q12","anatomy",C+", p. 6","Heartwood",["contains no living cells and does not conduct water","is the main pathway for water movement","contains the cambium","is always darker than sapwood"],0,"Heartwood is non-conducting xylem without living cells; it still supports the tree.",["","Sapwood conducts water.","The cambium is outside the xylem.","Only 'sometimes' darker."]),
+Q("q13","anatomy",C+", p. 6","Lenticels are",["small openings in bark that allow gas exchange","pores on leaves controlled by guard cells","cells that conduct sugars","scars left by bud scales"],0,"Lenticels in bark and twigs exchange oxygen and carbon dioxide.",["","Those are stomata.","That's phloem.","Those are bud-scale scars."]),
+Q("q14","transport",C+", p. 6","Phloem transport differs from xylem transport because phloem transport",["requires energy","is purely passive","moves only upward","moves only water"],0,"Carbohydrates are actively pumped through living phloem cells.",["","Xylem is passive.","Phloem can move either direction.","Phloem carries sugars."]),
+Q("q15","transport",C+", p. 6–7","Rays in the xylem and phloem",["move materials radially and store starch","conduct water vertically","produce bark","make chlorophyll"],0,"Ray parenchyma move materials across the stem, store starch and help restrict decay.",["","Vertical flow is axial transport in vessels and tracheids.","Bark comes from the cork cambium.","Chlorophyll is in leaf chloroplasts."]),
+Q("q16","transport",C+", p. 14","In the phloem, sugars generally move",["from sources to sinks","only from leaves to roots","only upward","from heartwood to sapwood"],0,"Movement follows demand: from where sugar is made to where it is needed, up or down.",["","A common myth; most is used near where it is made.","It can move either way.","Heartwood is not part of transport."]),
+Q("q17","transport",C+", p. 14","Which plant part is a 'source' of carbohydrates?",["A mature, green leaf","A developing fruit","A growing root tip","A newly expanding leaf"],0,"Mature leaves make more sugar than they use.",["","Fruit is a sink.","Root tips are sinks.","Young leaves are sinks until they mature."]),
+Q("q18","buds",C+", p. 7","The tendency of the terminal bud to suppress growth of lateral buds on the same shoot is called",["apical dominance","phototropism","abscission","compartmentalization"],0,"Auxin from the terminal bud inhibits laterals.",["","Phototropism is growth toward light.","Abscission is leaf drop.","Compartmentalization walls off decay."]),
+Q("q19","buds",C+", p. 7","If the terminal bud is removed in pruning,",["growth may be stimulated in lateral buds","flowering is stimulated to enhance fruit","the branch will die back","the roots will stop growing permanently"],0,"Removing the source of auxin releases lateral buds.",["","Not a predictable effect.","Dieback is not the expected response.","Root growth may slow but does not stop permanently."]),
+Q("q20","buds",C+", p. 7","Buds that form along stems or roots where meristems are not normally found are",["adventitious buds","terminal buds","axillary buds","flower buds"],0,"Adventitious buds arise in unusual places, often after loss of apical buds.",["","Terminal buds sit at the shoot tip.","Axillary buds form in leaf axils.","Flower buds form at normal positions."]),
+Q("q21","buds",C+", p. 8","Sprouts that grow from latent buds after a tree is injured or heavily pruned are",["epicormic shoots","terminal leaders","root suckers from mycorrhizae","internodes"],0,"Latent buds under the bark grow into epicormic shoots when triggered.",["","A leader comes from the terminal bud.","Mycorrhizae are fungi.","An internode is a stem segment."]),
+Q("q22","buds",C+", p. 8","The section of twig between two nodes is the",["internode","petiole","leaf axil","lenticel"],0,"The internode is useful for measuring growth and diagnosing problems.",["","The petiole is the leaf stalk.","The leaf axil is the angle between leaf and stem.","Lenticels are bark openings."]),
+Q("q23","buds",C+", p. 8","Annual twig elongation can be measured between",["terminal bud-scale scars","leaf scars on the same node","lenticels","the branch collar and the tip"],0,"Each set of bud-scale scars marks where one year's growth began.",["","Leaf scars mark single nodes.","Lenticels don't mark yearly growth.","That measures the whole branch, not one year."]),
+Q("q24","buds",C+", p. 8–9","The swelling at the base of a branch where trunk tissue grows around branch tissue is the",["branch collar","branch bark ridge","barrier zone","root crown"],0,"Yearly layers at the junction form the collar.",["","The ridge is the raised bark line in the crotch.","The barrier zone is CODIT Wall 4.","The root crown is at the trunk base."]),
+Q("q25","buds",C+", p. 9","Included bark in a branch union usually",["weakens the attachment","strengthens the attachment","signals a healthy collar","is found only in conifers"],0,"Embedded bark prevents the normal wood-to-wood connection.",["","It does the opposite.","It's a defect, not a healthy sign.","It occurs in many species."]),
+Q("q26","leaves",C+", p. 9","Chlorophyll is located in the",["chloroplasts","stomata","cuticle","phloem"],0,"Chloroplasts in leaf cells hold chlorophyll.",["","Stomata are pores.","The cuticle is wax.","Phloem carries sugar."]),
+Q("q27","leaves",C+", p. 10","Stomata are",["openings, mostly on leaf undersides, for gas exchange","openings in bark for gas exchange","the waxy layer of a leaf","the leaf stalk"],0,"Stomata, regulated by guard cells, trade CO₂, O₂ and water vapor.",["","That's lenticels.","That's the cuticle.","That's the petiole."]),
+Q("q28","leaves",C+", p. 10","The opening and closing of stomata is controlled by",["guard cells","the petiole","the abscission zone","ray cells"],0,"Two guard cells line each stomatal pore and change shape with turgor.",["","The petiole is a stalk.","That's for leaf drop.","Rays are in wood."]),
+Q("q29","leaves",C+", p. 10","The abscission zone at the base of a petiole",["allows leaf drop and seals the wound against desiccation and pathogens","makes chlorophyll in autumn","conducts water into the leaf","is where photosynthesis is most active"],0,"Its two jobs: let the leaf fall and protect the stem where it fell.",["","Chlorophyll breaks down in autumn.","Veins conduct water.","Photosynthesis is in mesophyll cells."]),
+Q("q30","leaves",C+", p. 10","Yellow and orange autumn colors are produced mainly by",["carotenoids","anthocyanins","chlorophyll","tannins"],0,"Carotenoids are unmasked as chlorophyll breaks down. Anthocyanins give reds and purples.",["","Anthocyanins give reds and purples.","Chlorophyll is green.","Not the pigment group named in the source."]),
+Q("q31","roots",C+", p. 10","Which is NOT one of the four primary root functions?",["Photosynthesis","Anchorage","Storage","Absorption"],0,"Roots anchor, store, absorb and conduct.",["","Root function.","Root function.","Root function."]),
+Q("q32","roots",C+", p. 11","Most of a tree's absorbing roots are located",["in the upper 30 cm (12 in) of soil","more than 1 m (3 ft) deep","along a deep taproot","only within the drip line"],0,"Oxygen and moisture are best near the surface.",["","Too deep for most absorbing roots.","Few mature trees have taproots.","Roots often extend well past the drip line."]),
+Q("q33","roots",C+", p. 11–12","In open conditions without barriers, tree roots often extend",["two to three times the radius of the crown","only to the drip line","about half the crown radius","directly below the trunk only"],0,"Roots spread widely; soil volume, not genetics, mostly decides how far.",["","The drip line underestimates spread.","Too small.","Roots grow outward, not just down."]),
+Q("q34","roots",C+", p. 11","Which statement about taproots is correct?",["Few mature trees have taproots","All mature trees keep a dominant taproot","Taproots hold most absorbing roots","Taproots are formed by mycorrhizae"],0,"A young tree's taproot is usually replaced or diverted by compacted soils.",["","Not true of most species.","Absorbing roots are shallow.","Mycorrhizae are fungi on roots."]),
+Q("q35","roots",C+", p. 12","Mycorrhizae are",["a symbiotic relationship between fungi and roots","collar-rot fungi","underground stems producing sucker sprouts","cells in which photosynthesis takes place"],0,"Both partners benefit: the fungus gets sugar; the tree gets better water and mineral uptake.",["","Mycorrhizae are beneficial.","Those are rhizomes/suckers.","That's chloroplast-bearing leaf cells."]),
+Q("q36","energy",C+", p. 12","The products of photosynthesis are",["carbohydrates and oxygen","carbon dioxide and water","energy, carbon dioxide and water","nitrogen and oxygen"],0,"CO₂ + water + light → sugars, with oxygen released.",["","Those are inputs.","Those are respiration's outputs.","Nitrogen isn't produced."]),
+Q("q37","energy",C+", p. 13","Respiration in trees",["releases energy from carbohydrates and does not require light","occurs only in leaves during the day","stores energy as starch","produces oxygen"],0,"Respiration runs in all living cells, day and night.",["","It runs everywhere, all the time.","Photosynthesis leads to stored starch.","Photosynthesis produces oxygen."]),
+Q("q38","energy",C+", p. 13","A tree repeatedly defoliated by insects is likely to",["rely on and deplete stored carbohydrate reserves","increase its rate of photosynthesis","stop respiring","produce more stored starch"],0,"Without leaves, photosynthesis drops while respiration continues, so reserves are used up.",["","Fewer leaves means less photosynthesis.","Respiration continues.","Reserves are spent, not built."]),
+Q("q39","energy",C+", p. 13","The main force that pulls water up through the xylem is",["transpiration from the leaves","active pumping by phloem cells","root pressure from mycorrhizae","gravity"],0,"Evaporation from leaves creates a pull through continuous xylem conduits.",["","Phloem pumps sugar, not xylem water.","Not the primary force.","Gravity works against it."]),
+Q("q40","energy",C+", p. 14","Water normally moves into roots by osmosis because",["water potential is lower in root cells than in moist soil","water potential is higher in root cells","roots actively pump all water in","salts in the soil push water inward"],0,"Water moves from high to low water potential.",["","That would move water out.","Uptake is largely passive.","Salts draw water out of roots."]),
+Q("q41","energy",C+", p. 14","Excessive fertilizer or deicing salt near roots can cause",["water to move out of the roots into the soil","faster water uptake","heartwood to turn into sapwood","more chlorophyll production"],0,"High solute levels lower soil water potential below the root's.",["","The reverse happens.","Not possible.","Salt injury reduces vigor."]),
+Q("q42","regulators",C+", p. 15","Auxins are produced primarily in",["shoot tips","root tips","heartwood","the cork cambium"],0,"Auxin moves down from shoot tips and supports root development.",["","Roots make cytokinins.","Heartwood has no living cells.","Cork cambium makes bark."]),
+Q("q43","regulators",C+", p. 15","Heavy crown pruning to 'balance' root loss at transplanting is not recommended mainly because it",["reduces auxin flow that supports root growth","increases transpiration","removes cytokinins made in the shoots","causes immediate decay"],0,"Removing shoot tips lowers auxin, which slows root growth and triggers lateral shoots.",["","Less foliage means less transpiration.","Cytokinins are made in roots.","Not the reason given."]),
+Q("q44","regulators",C+", p. 15","Cytokinins, produced in the roots, mainly",["promote shoot initiation and growth","cause leaf abscission","form the barrier zone","make wood ring porous"],0,"Root-made cytokinins and shoot-made auxins balance each other.",["","That's associated with other regulators.","Barrier zones come from the cambium.","Wood type is genetic."]),
+Q("q45","regulators",C+", p. 15–16","A tree leaning toward the light is an example of",["phototropism","geotropism","apical dominance","compartmentalization"],0,"Phototropism is directional growth toward light, driven by uneven auxin.",["","Geotropism is a response to gravity.","Apical dominance is bud suppression.","Compartmentalization is defense."]),
+Q("q46","regulators",C+", p. 16","A tree with a strong central leader and conical form shows",["excurrent growth","decurrent growth","epicormic growth","adventitious growth"],0,"Excurrent trees keep strong apical control; most conifers and sweetgum.",["","Decurrent trees are rounded.","Epicormic shoots are sprouts.","Adventitious refers to bud origin."]),
+Q("q47","regulators",C+", p. 15","Why might two cultivars of red maple look different when grown side by side?",["Their genetic makeup differs","They received different light","Cultivars always revert to the species","Red maple has no genetic variation"],0,"Same environment, different genetics → different size, color and form.",["","The setup holds environment equal.","Not true.","Red maple varies widely."]),
+Q("q48","codit",C+", p. 17","CODIT stands for",["Compartmentalization Of Decay In Trees","Control Of Disease In Timber","Compartment Of Damaged Inner Tissue","Cambium Of Dividing Inner Tissue"],0,"Alex Shigo's model of how trees wall off decay.",["","Invented phrase.","Invented phrase.","Invented phrase."]),
+Q("q49","codit",C+", p. 17","In the CODIT model, which wall resists the inward spread of decay?",["Wall 2","Wall 1","Wall 3","Wall 4"],0,"Wall 2 uses dense latewood and chemicals to resist inward spread.",["","Wall 1 resists vertical spread.","Wall 3 resists sideways spread via rays.","Wall 4 resists outward spread."]),
+Q("q50","codit",C+", p. 17","Wall 3 in the CODIT model is formed by",["ray cells, resisting spread around the stem","plugged vessels, resisting vertical spread","new wood formed after wounding","the cork cambium"],0,"Activated rays limit lateral spread.",["","That's Wall 1.","That's Wall 4.","Not part of CODIT."]),
+Q("q51","codit",C+", p. 17","The barrier zone (Wall 4)",["is the strongest wall and is formed by the cambium after wounding","is the weakest wall","resists vertical spread","is part of the reaction zone"],0,"Wall 4 is new wood that protects later growth; Walls 1–3 are the reaction zone.",["","Wall 1 is weakest.","That's Wall 1.","Reaction zone = Walls 1–3."]),
+Q("q52","codit",C+", p. 17","Why can a tree with a large hollow still be vigorous?",["Decay is compartmentalized while new outer wood keeps conducting","Hollows always mean the tree is dying","Heartwood is needed for water transport","Decay fungi feed the tree"],0,"Walls 1–3 may fail inside, but the barrier zone protects new conducting wood.",["","Not necessarily.","Heartwood doesn't conduct.","Decay fungi don't feed the tree."]),
+Q("q53","codit",C+", p. 17","Because the barrier zone interrupts the rays, it can lead to",["shakes and cracks","faster wound closure","more photosynthesis","included bark"],0,"Chemically strong but structurally weak, so lengthwise separations can form.",["","Not a result.","Unrelated.","Included bark forms in branch unions."]),
+Q("q54","palms",C+", p. 18","Palms are",["monocots that lack a vascular cambium","eudicots with a vascular cambium","gymnosperms with tracheids","angiosperms that form annual rings"],0,"Palms are monocots: no cambium, no rings, no secondary growth.",["","Wrong class.","Palms are angiosperms.","No rings."]),
+Q("q55","palms",C+", p. 19","Which statement about palm wound response is correct?",["Stem wounds are permanent because palms cannot grow over them","Palms form a barrier zone like other trees","Palms close wounds quickly with callus","Palm wounds heal through the cork cambium"],0,"Palms have no CODIT-like process; wounds don't close.",["","No barrier zone.","No wound closure.","No cork cambium-driven wood."]),
+Q("q56","palms",C+", p. 19","The single growing point at the top of a palm stem is called the",["bud, or heart","root initiation zone","frond base","pseudobark"],0,"All fronds and flowers come from this apical meristem; if it dies, the stem dies.",["","That's at the stem base, where roots form.","Part of a leaf.","The thin outer layer of the stem."]),
+Q("q57","palms",C+", p. 19","Palm roots",["are adventitious and grow from the root initiation zone","develop from a vascular cambium","extend mainly from a deep taproot","never resprout after being cut"],0,"Palm roots arise at the stem base, form a dense root mat and resprout readily.",["","No cambium.","Mostly shallow (30–45 cm).","They resprout well, aiding transplanting."]),
+Q("q58","palms",C+", p. 18","Aerial roots on some tropical trees may serve for",["support, gas exchange and propagation","photosynthesis only","storing water only","producing fronds"],0,"Aerial roots can prop up the tree, exchange gases and make clone plants.",["","Not their role.","Too narrow.","Fronds come from a palm's bud."]),
+];
+
+/* ---------- recall cards (key terms) ---------- */
+const terms=[["Meristem","A zone of rapid cell division (shoot tips, root tips, cambium)."],["Apical meristem","Growth point at shoot and root tips; makes primary growth."],["Vascular cambium","Lateral meristem: xylem inside, phloem outside; makes the stem thicker."],["Cork cambium","Lateral meristem that produces the bark."],["Xylem","Wood: conducts water and minerals, supports, stores starch, defends."],["Phloem","Inner bark: actively moves sugars from source to sink."],["Sapwood","Living, conducting xylem."],["Heartwood","Non-conducting xylem with no living cells; support."],["Tracheid","Closed-ended dead conducting cell; main cell in conifer wood."],["Vessel","Open-ended tube of dead cells; efficient water path in broadleaf trees."],["Parenchyma","Living cells that store carbohydrate and defend against decay."],["Ring porous","Big spring vessels, small later: oak, elm, ash."],["Diffuse porous","Even-sized vessels: maple, planetree, linden, beech."],["Ray","Radial ribbon of parenchyma: sideways transport, storage, defense."],["Lenticel","Small opening in bark for gas exchange."],["Apical dominance","Terminal bud suppresses lateral buds on the same shoot."],["Adventitious bud","Bud formed where meristems normally aren't (stems, roots)."],["Epicormic shoot","Sprout from a latent bud after injury or more light."],["Internode","Stem section between two nodes."],["Branch collar","Bulge at the branch base where trunk tissue wraps the branch."],["Branch bark ridge","Raised bark line in the crotch; sign of strong union wood."],["Included bark","Bark trapped in a union; weakens it."],["Cuticle","Waxy leaf coating that limits water loss."],["Stomata","Leaf pores for gas exchange, opened and closed by guard cells."],["Abscission zone","Petiole-base layer that drops the leaf and seals the scar."],["Anthocyanin","Red/purple pigment."],["Carotenoid","Yellow/orange pigment unmasked in autumn."],["Mycorrhizae","Fungus–root symbiosis that improves water and mineral uptake."],["Sinker roots","Roots growing straight down off laterals."],["Root crown","Trunk flare where roots join the stem."],["Photosynthesis","CO₂ + water + light → sugars + O₂."],["Respiration","Sugars → energy; no light needed."],["Transpiration","Water vapor loss from leaves; pulls water up."],["Osmosis","Water moves from high to low water potential across a membrane."],["Source / sink","Source makes surplus sugar; sink uses more than it makes."],["Auxin","Shoot-tip regulator; apical dominance, root growth, tropisms."],["Cytokinin","Root-made regulator; drives shoot growth."],["Phototropism","Growth toward light."],["Geotropism","Growth in response to gravity."],["Excurrent","One strong central leader; conical form."],["Decurrent","Laterals catch up; round crown."],["CODIT","Compartmentalization Of Decay In Trees: four walls."],["Reaction zone","CODIT Walls 1–3."],["Barrier zone","CODIT Wall 4: new wood after wounding; strongest."],["Shake","Lengthwise separation of wood along the grain."],["Root initiation zone","Base of a palm stem where adventitious roots form."]].map(([t,d])=>({t,d}));
+
+window.UNITS.push({id:"u01",n:1,title:"Tree Biology",domain:"bio",chapters:"Study Guide Ch. 1",
+blurb:"How trees are built and how they work: meristems, wood, transport, leaves, roots, hormones, CODIT and palms.",
+parts,questions,terms,
+notes:"<p><b>Exam outline:</b> ISA Certified Arborist, Job Task Analysis 2022 — Domain 1, Tree Biology (11%).</p><p><b>Source:</b> ISA <i>Arborists' Certification Study Guide</i> (© 2022), Chapter 1, pages 3–24, provided by the learner. All lesson text and questions are original wording; nothing is copied from the guide's workbook or sample questions verbatim.</p><p><b>Further reading listed by ISA:</b> <i>Applied Tree Biology</i> (Hirons & Thomas 2018); <i>The CODIT Principle</i> (Dujesiefken & Liese 2015); <i>A New Tree Biology</i> (Shigo 1986).</p><p>Gibberellins, ethylene and abscisic acid are named in the guide without detail, so expect only recognition-level questions on them.</p>"});
+})();
+
+</script>
+
+<script>{
+/* ===== Arborist Quest engine ===== */
+const EXAM={date:"2026-12-09",q:200,scored:180,mins:210,pass:76};
+const DOMAINS=[
+ {id:"bio",name:"Tree Biology",w:11,unit:1},
+ {id:"prune",name:"Pruning",w:14,unit:2},
+ {id:"safe",name:"Safe Work Practices",w:15,unit:3},
+ {id:"risk",name:"Tree Risk",w:11,unit:4},
+ {id:"diag",name:"Diagnosis & Treatment",w:9,unit:5},
+ {id:"cons",name:"Trees & Construction",w:9,unit:6},
+ {id:"inst",name:"Installation & Establishment",w:9,unit:7},
+ {id:"idsel",name:"Tree ID & Selection",w:9,unit:8},
+ {id:"soil",name:"Soil Management",w:7,unit:9},
+ {id:"urban",name:"Urban Forestry",w:6,unit:10}];
+const PLANNED=[
+ [1,"Tree Biology","Ch. 1"],[2,"Pruning, Support & Lightning Protection","Ch. 8–9"],[3,"Safe Work Practices & Climbing","Ch. 15–16"],
+ [4,"Tree Risk Assessment","Ch. 12"],[5,"Diagnosis, Disorders & Plant Health Care","Ch. 10–11"],[6,"Trees & Construction","Ch. 13"],
+ [7,"Installation & Establishment","Ch. 7"],[8,"Tree ID & Selection","Ch. 2 & 6"],[9,"Soil, Water & Nutrition","Ch. 3–5"],[10,"Urban Forestry","Ch. 14"]];
+const RANKS=[
+ {n:"Groundworker",u:0,c:"#8A6443"},{n:"Climber",u:2,c:"#5E8C4A"},{n:"Crew Leader",u:4,c:"#2F7D3A"},
+ {n:"Plant Health Tech",u:6,c:"#3A7CA5"},{n:"Consulting Tech",u:8,c:"#7A4FA0"},{n:"ISA Certified Arborist",u:99,c:"#E8742C"}];
+const UNITS=(window.UNITS||[]).sort((a,b)=>a.n-b.n);
+const U=Object.fromEntries(UNITS.map(u=>[u.id,u]));
+const ALLQ=[];UNITS.forEach(u=>u.questions.forEach(q=>{q.unit=u.id;q.domain=u.domain;ALLQ.push(q)}));
+const QBY=Object.fromEntries(ALLQ.map(q=>[q.id,q]));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ===== progress store: db per-user doc, localStorage backup ===== */
+const LS="arbquest.v1";
+let P={xp:0,parts:{},quiz:{},q:{},streak:{n:0,last:""},mocks:[],done:[]};
+try{const s=localStorage.getItem(LS);if(s)P=Object.assign(P,JSON.parse(s))}catch(e){}
+let dbDoc=null,saving=false,pending=false;
+/* website login: Supabase (email sign-in link), when site/config.js provides keys */
+let SB=null,SBU=null,sbTimer=null;
+const CFG=window.ARB_CFG||{};
+function sbSave(){if(!SB||!SBU)return;clearTimeout(sbTimer);sbTimer=setTimeout(()=>{SB.from("progress").upsert({user_id:SBU.id,data:P,updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.warn(r.error.message)})},1200)}
+async function sbLoad(){const {data,error}=await SB.from("progress").select("data").eq("user_id",SBU.id).maybeSingle();
+ if(!error&&data&&data.data&&(data.data.xp||0)>=(P.xp||0)){P=Object.assign(P,data.data);try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}}else sbSave();render()}
+if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase){try{SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+ SB.auth.getSession().then(({data})=>{SBU=data.session?.user||null;if(SBU)sbLoad();else hud()});
+ SB.auth.onAuthStateChange((ev,ses)=>{const was=SBU;SBU=ses?.user||null;if(SBU&&!was){sbLoad();toast("Signed in — progress will sync")}else hud()})}catch(e){SB=null}}
+function save(){try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}sbSave();
+ if(!dbDoc)return; if(saving){pending=true;return}
+ saving=true;dbDoc.set(P).catch(()=>{}).finally(()=>{saving=false;if(pending){pending=false;save()}})}
+function authBox(){const m=document.createElement("div");m.className="modal";m.innerHTML=SBU?`<div class="card"><h3>Signed in</h3><p class="small">${esc(SBU.email||"")}</p><p class="small muted">Your progress saves to your account and follows you to any device.</p><div class="row"><button class="btn alt" data-close>Close</button><button class="btn" data-signout>Sign out</button></div></div>`:
+ `<form class="card" id="signin"><h3>Sign in to save your progress</h3><p class="small muted">Enter your email and we'll send you a sign-in link. No password needed. Your progress then follows you to any phone or computer.</p>
+ <label for="em" class="small">Email</label><input id="em" type="email" required autocomplete="email" style="width:100%;font:16px Inter;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);margin:4px 0 12px">
+ <div class="row"><button type="button" class="btn alt" data-close>Cancel</button><button class="btn hot" type="submit">Email me a link</button></div><p class="small" id="msg"></p></form>`;
+ document.body.appendChild(m);m.addEventListener("click",async e=>{if(e.target===m||e.target.closest("[data-close]"))m.remove();if(e.target.closest("[data-signout]")){await SB.auth.signOut();m.remove();hud()}});
+ const f=m.querySelector("#signin");if(f){f.querySelector("input").focus();f.onsubmit=async e=>{e.preventDefault();const em=f.querySelector("input").value.trim();const msg=f.querySelector("#msg");msg.textContent="Sending…";
+  const {error}=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});msg.textContent=error?"Couldn't send: "+error.message:"Check your email and tap the link. You can close this.";}}}
+(async()=>{try{const c=window.claude;if(!c||!c.use)return;const db=await c.use("db");const user=await c.use("user");if(!db||!user)return;
+ const id=await user.id();if(!id)return;dbDoc=db.doc("data/users/"+id+"/progress");
+ const t=setTimeout(()=>{},10000);const snap=await dbDoc.get().catch(()=>null);clearTimeout(t);
+ const remote=snap&&(snap.data?snap.data():snap);
+ if(remote&&(remote.xp||0)>=(P.xp||0)){P=Object.assign(P,remote);render()}else save();
+ }catch(e){}})();
+
+function touchStreak(){const d=today();if(P.streak.last===d)return;
+ const y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+ P.streak.n=P.streak.last===y?P.streak.n+1:1;P.streak.last=d}
+function addXP(n,msg){P.xp+=n;touchStreak();save();if(msg)toast(`+${n} XP · ${msg}`);hud()}
+function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+
+/* ===== derived stats ===== */
+const partsDone=u=>(P.parts[u.id]||[]).length;
+const unitComplete=u=>partsDone(u)>=u.parts.length&&(P.quiz[u.id]?.best||0)>=0&&P.quiz[u.id]!=null;
+function qAcc(list){let c=0,n=0;list.forEach(q=>{const r=P.q[q.id];if(r&&r.seen){n++;if(r.last)c++}});return n?c/n:0}
+function domainReady(d){const us=UNITS.filter(u=>u.domain===d.id);if(!us.length)return 0;
+ let s=0;us.forEach(u=>{const pf=partsDone(u)/u.parts.length;const qb=(P.quiz[u.id]?.best||0)/100;s+=0.35*pf+0.65*Math.max(qb,qAcc(u.questions))});return s/us.length}
+const overall=()=>DOMAINS.reduce((s,d)=>s+d.w*domainReady(d),0);
+function rank(){const n=UNITS.filter(unitComplete).length;if(P.mocks.some(m=>m.full&&m.pass))return RANKS.length-1;
+ let r=0;RANKS.forEach((k,i)=>{if(i<RANKS.length-1&&n>=k.u)r=i});return r}
+const level=()=>Math.floor(P.xp/200)+1;
+function daysLeft(){return Math.max(0,Math.ceil((new Date(EXAM.date+"T08:00:00")-new Date())/864e5))}
+
+/* ===== pixel badge ===== */
+function badge(c){const px=["00111100","01111110","11122111","11211211","11211211","11122111","01111110","00111100"];
+ let r="";px.forEach((row,y)=>[...row].forEach((v,x)=>{if(v!=="0")r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${v==="1"?c:"#F4EFE3"}"/>`}));
+ return `<svg class="badge" viewBox="0 0 8 8" aria-hidden="true">${r}</svg>`}
+const LOGO=`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#F4EFE3"/><circle cx="20" cy="20" r="14" fill="none" stroke="#6B4A2F" stroke-width="1.6"/><circle cx="20" cy="20" r="10" fill="none" stroke="#6B4A2F" stroke-width="1.4"/><circle cx="20" cy="20" r="6" fill="none" stroke="#6B4A2F" stroke-width="1.2"/><path d="M20 30 C12 22 13 13 20 8 C27 13 28 22 20 30Z" fill="#5E8C4A"/><path d="M20 29V12" stroke="#1F3D2B" stroke-width="1.4"/></svg>`;
+
+function hud(){const r=RANKS[rank()],x=P.xp%200;
+ $("#hud").innerHTML=`<button class="brand" data-go="home">${LOGO}<span>Arborist Quest</span></button><span class="sp"></span>
+ <span class="chip" title="Rank">${badge(r.c)}<span class="hide-sm">${esc(r.n)}</span></span>
+ <span class="chip">Lv ${level()} <span class="xpbar" aria-label="XP to next level"><i style="width:${x/2}%"></i></span></span>
+ <span class="chip" title="Study streak">🔥 ${P.streak.n}</span>${SB?`<button class="chip" style="border:0;min-height:36px" data-auth>${SBU?"👤 Account":"Sign in"}</button>`:""}`}
+
+/* ===== router ===== */
+let view={v:"home"};
+function go(v){view=v;stopRead();clearInterval(timerId);render();window.scrollTo(0,0);
+ try{const h=v.v==="home"?"":v.v==="unit"?v.u:v.v==="part"?`${v.u}-p${v.i+1}`:v.v;history.replaceState(null,"",h?"#"+h:location.pathname)}catch(e){}}
+function fromHash(){const h=(location.hash||"").slice(1);let m;
+ if(U[h])return{v:"unit",u:h};if((m=h.match(/^(u\d\d)-p(\d+)$/))&&U[m[1]])return{v:"part",u:m[1],i:+m[2]-1};
+ if(["plan","mock","review"].includes(h))return h==="plan"?{v:"plan"}:{v:"home"};return{v:"home"}}
+function render(){hud();const m=$("#main");
+ const f={home,unit:unitView,part:partView,quiz:quizView,recall:recallView,plan:planView,mockstart:mockStart}[view.v]||home;m.innerHTML=f();bindAfter()}
+
+/* ===== dashboard ===== */
+function ringDial(p){const R=[140,118,96,74,52],n=R.length;let s="";
+ R.forEach((r,i)=>{const C=2*Math.PI*r,frac=Math.min(1,Math.max(0,p*n-i));
+  s+=`<circle cx="160" cy="160" r="${r}" fill="none" stroke="var(--soft)" stroke-width="13"/>`+(frac<=0?"":
+  `<circle cx="160" cy="160" r="${r}" fill="none" stroke="${i%2?"var(--bark)":"var(--moss)"}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*frac} ${C}" transform="rotate(-90 160 160)"/>`)});
+ return `<svg viewBox="0 0 320 320" role="img" aria-label="Exam readiness ${Math.round(p*100)} percent">${s}</svg>`}
+function nextBlock(){for(const u of UNITS){const d=P.parts[u.id]||[];const i=u.parts.findIndex(p=>!d.includes(p.id));if(i>=0)return{v:"part",u:u.id,i};if(!P.quiz[u.id])return{v:"quiz",mode:"unit",u:u.id}}
+ return dueReview().length?{v:"quiz",mode:"review"}:{v:"mockstart"}}
+function dueReview(){const d=today();return ALLQ.filter(q=>{const r=P.q[q.id];return r&&r.w>0&&(r.due||"")<=d})}
+function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
+ const nbLabel=nb.v==="part"?`${U[nb.u].title}: ${U[nb.u].parts[nb.i].title}`:nb.v==="quiz"&&nb.mode==="unit"?`${U[nb.u].title}: unit quiz`:nb.v==="quiz"?"Spaced review":"Practice mock exam";
+ return `<section class="hero"><div>
+ <p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · Dec 9`:"Exam day — you've got this"}</p>
+ <h1>Pass the ISA Certified Arborist exam.</h1>
+ <p class="muted">200 questions · 3.5 hours · 76% to pass. Study in 20-minute blocks: learn it, then prove it.</p>
+ <div class="row" style="margin:14px 0"><button class="btn hot" data-next>▶ Next 20-minute block</button><button class="btn alt" data-go="plan">📅 Plan & phone reminders</button></div>
+ ${(()=>{const f=PLAN_DAYS.find(([d])=>d===today());return f?`<p class="small"><b>Today's goal:</b> ${esc(f[1])}</p>`:""})()}
+ <p class="small muted">Up next: ${esc(nbLabel)}</p>
+ <div class="ladder" aria-label="Rank ladder">${RANKS.map((r,i)=>`<span class="${i<=rk?"on":""}">${esc(r.n)}</span>`).join("")}</div>
+ </div><div class="dial">${ringDial(p)}<div class="c"><b>${Math.round(p*100)}%</b><span class="muted small">ready, weighted<br>by the exam outline</span></div></div></section>
+ <div class="grid" style="margin-top:10px">
+ <div class="card"><h3>Readiness by domain</h3>${DOMAINS.map(d=>{const r=domainReady(d),built=UNITS.some(u=>u.domain===d.id);
+  return `<div class="dom"><span>${esc(d.name)} <span class="muted small">${d.w}%</span>${built?"":` <span class="pill lock">coming</span>`}</span><span class="pct">${Math.round(r*100)}%</span><div class="meter"><i style="width:${r*100}%"></i></div></div>`}).join("")}</div>
+ <div class="card"><h3>Practice</h3>
+  <div class="grid" style="grid-template-columns:1fr">
+  <button class="btn alt" data-review ${dueReview().length?"":"disabled"}>Spaced review · ${dueReview().length} due</button>
+  <button class="btn alt" data-drill ${ALLQ.some(q=>P.q[q.id]?.seen)?"":"disabled"}>Weak-spot drill · 15 questions</button>
+  <button class="btn" data-go="mockstart">Timed mock exam</button></div>
+  ${P.mocks.length?`<p class="small muted">Last mock: ${P.mocks[P.mocks.length-1].score}% (${P.mocks[P.mocks.length-1].pass?"pass":"below 76%"})</p>`:""}
+ </div></div>
+ <h2 style="margin-top:28px">Units</h2>
+ <div class="grid">${PLANNED.map(([n,t,ch])=>{const u=UNITS.find(x=>x.n===n);
+  if(!u)return `<div class="card unitcard" style="opacity:.6"><div class="top"><span class="num">Unit ${n} · ${ch}</span><span class="pill lock">being built</span></div><h3>${esc(t)}</h3></div>`;
+  const d=partsDone(u),q=P.quiz[u.id];return `<div class="card unitcard"><div class="top"><span class="num">Unit ${n} · ${esc(u.chapters)}</span>${unitComplete(u)?`<span class="pill ok">complete</span>`:`<span class="pill">${d}/${u.parts.length} parts</span>`}</div>
+  <h3>${esc(u.title)}</h3><p class="small muted">${esc(u.blurb)}</p><div class="meter"><i style="width:${d/u.parts.length*100}%"></i></div>
+  <div class="row"><button class="btn" data-go="unit" data-u="${u.id}">${d?"Continue":"Start"}</button>${q?`<span class="small muted">Quiz best ${q.best}%</span>`:""}</div></div>`}).join("")}</div>
+ <p class="foot">Built from the ISA Arborists' Certification Study Guide (2022) and the ISA exam outline (Job Task Analysis 2022). All practice questions are original. ${SB?(SBU?"Signed in — progress syncs to your account.":"Sign in (top right) to save progress to your account across devices; otherwise it saves in this browser."):"Progress saves to your account when signed in, and to this browser either way."}</p>`}
+
+/* ===== unit page ===== */
+function unitView(){const u=U[view.u],d=P.parts[u.id]||[],done=unitComplete(u);
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Unit ${u.n}</span></div>
+ <h1>${esc(u.title)}</h1><p class="muted">${esc(u.blurb)} · ${esc(u.chapters)} · about ${u.parts.length*20} minutes of lessons</p>
+ <div class="lesson"><div><h3>Lessons</h3><ol class="parts">${u.parts.map((p,i)=>{const ok=d.includes(p.id);
+  return `<li><button data-go="part" data-u="${u.id}" data-i="${i}"><svg class="ring" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="${ok?"var(--moss)":"none"}" stroke="var(--moss)" stroke-width="2.5"/>${ok?`<path d="M8 14l4 4 8-8" stroke="#fff" stroke-width="2.5" fill="none"/>`:`<text x="14" y="18.5" text-anchor="middle" font-size="12" fill="var(--ink)">${i+1}</text>`}</svg><span class="t">${esc(p.title)}</span><span class="small muted">${p.mins||20} min</span></button></li>`}).join("")}</ol></div>
+ <div class="card"><h3>Test yourself</h3>
+  <p class="small muted">${u.questions.length} exam-style questions. Answers are shuffled every time.</p>
+  <div class="grid" style="grid-template-columns:1fr">
+  <button class="btn" data-quiz="${u.id}">Unit quiz${P.quiz[u.id]?` · best ${P.quiz[u.id].best}%`:""}</button>
+  <button class="btn alt" data-recall="${u.id}" ${done?"":"disabled"}>${done?"Recall mode":"🔒 Recall mode — finish all parts + quiz"}</button></div>
+  ${u.notes?`<details style="margin-top:14px"><summary>Source & edition notes</summary><div class="small">${u.notes}</div></details>`:""}
+ </div></div>`}
+
+/* ===== part (lesson) ===== */
+let reading=null;
+function partView(){const u=U[view.u],p=u.parts[view.i],done=(P.parts[u.id]||[]).includes(p.id);
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><button data-go="unit" data-u="${u.id}">Unit ${u.n}</button><span>›</span><span>Part ${view.i+1} of ${u.parts.length}</span></div>
+ <article class="one"><h2>${esc(p.title)}</h2><p class="muted small">⏱ ${p.mins||20}-minute block · <button class="btn alt" style="min-height:36px;padding:4px 12px" data-read>🔊 Read aloud</button></p>
+ <figure class="plate"><div class="figscroll">${p.visual}</div><figcaption>${p.caption}<span class="swipe"> · swipe to see the whole diagram</span></figcaption></figure>
+ <div id="lessonText"><p>${p.intro}</p><ul class="points">${p.points.map(x=>`<li>${x}</li>`).join("")}</ul>
+ ${p.table||""}
+ <div class="callout"><span class="lab">On the test</span>${p.trap}</div>
+ <div class="callout take"><span class="lab">Takeaway</span>${p.takeaway}</div></div>
+ <h3 style="margin-top:22px">Quick check</h3><div id="qc"></div>
+ <div class="row" style="margin-top:18px">${view.i>0?`<button class="btn alt" data-go="part" data-u="${u.id}" data-i="${view.i-1}">← Back</button>`:""}
+ <button class="btn ${done?"alt":""}" data-finish>${done?"Done ✓ — next":"Mark done & continue"} →</button></div></article>`}
+function renderQuickCheck(){const u=U[view.u],p=u.parts[view.i],box=$("#qc");if(!box)return;
+ box.innerHTML=p.check.map((q,k)=>{const o=shuffle(q.o.map((t,i)=>({t,i})));
+  return `<div class="card" style="margin-bottom:10px" data-qc="${k}"><p class="qtext" style="font-size:17px">${q.q}</p><div class="opts">${o.map((x,j)=>`<button class="opt" data-qco="${x.i}"><span class="k">${"ABCD"[j]}</span><span>${x.t}</span></button>`).join("")}</div><div class="explain"></div></div>`}).join("");
+ box.querySelectorAll("[data-qc]").forEach(card=>{const q=p.check[+card.dataset.qc];card.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+  if(card.dataset.done)return;card.dataset.done=1;const pick=+b.dataset.qco;
+  card.querySelectorAll(".opt").forEach(x=>{const i=+x.dataset.qco;if(i===q.a)x.classList.add("right");else if(i===pick)x.classList.add("wrong")});
+  card.querySelector(".explain").innerHTML=`<p><b>${pick===q.a?"Correct.":"Not quite."}</b> ${q.ex}</p>`;if(pick===q.a)addXP(5)})})}
+
+/* read aloud: Claude voice if offered, browser voice otherwise */
+let tts=null;(async()=>{try{tts=await window.claude?.use?.("tts")}catch(e){}})();
+function stopRead(){try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}reading=null}
+async function readAloud(){const el=$("#lessonText");if(!el)return;if(reading){stopRead();return}
+ const text=(($("article h2")?.textContent||"")+". "+el.innerText).replace(/\s+/g," ");reading=1;
+ const chunks=text.match(/.{1,1800}(\.|$)/g)||[text];
+ if(tts){try{await tts.speak(chunks.map(t=>({text:t})))}catch(e){}reading=null;return}
+ try{chunks.forEach(c=>speechSynthesis.speak(new SpeechSynthesisUtterance(c)))}catch(e){toast("Read-aloud isn't available in this browser")}}
+
+/* ===== question sessions: unit quiz, review, drill, mock ===== */
+let S=null,timerId=null;
+function startSession(mode,list,opts={}){S={mode,list:list.map(q=>({q,order:shuffle([0,1,2,3].slice(0,q.o.length)),pick:null,flag:false})),i:0,start:Date.now(),...opts};go({v:"quiz",mode})}
+function weightedMock(n){const out=[];const built=DOMAINS.filter(d=>ALLQ.some(q=>q.domain===d.id));const tw=built.reduce((s,d)=>s+d.w,0);
+ built.forEach(d=>{const pool=shuffle(ALLQ.filter(q=>q.domain===d.id));const k=Math.min(pool.length,Math.round(n*d.w/tw));out.push(...pool.slice(0,k))});return shuffle(out)}
+function mockStart(){const full=ALLQ.length>=EXAM.q&&UNITS.length>=10,n=Math.min(EXAM.q,ALLQ.length),mins=Math.max(5,Math.round(EXAM.mins*n/EXAM.q));
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Mock exam</span></div><div class="qbox card">
+ <h2>Timed mock exam</h2><p>The real exam: <b>200 multiple-choice questions</b>, <b>3.5 hours</b>, <b>76% to pass</b>, no penalty for guessing. About 20 questions are unscored pretest items you can't spot, so answer everything.</p>
+ ${full?`<p>This is a full-length mock built to the exam's domain weights. Passing it earns the top rank.</p>`:`<p class="callout"><span class="lab">Practice mock</span>The question bank currently covers ${UNITS.length} of 10 units (${ALLQ.length} questions). This mock uses ${n} questions weighted by domain, with time scaled to the real pace (~63 seconds a question). The full 200-question mock unlocks when all 10 units are built.</p>`}
+ <div class="row"><button class="btn hot" data-mockgo="${n}" data-mins="${mins}" data-full="${full?1:0}">Start · ${n} questions · ${mins} min</button><button class="btn alt" data-go="home">Not yet</button></div></div>`}
+function quizView(){if(!S)return home();const it=S.list[S.i],q=it.q,mock=S.mode==="mock",ans=it.pick!=null;
+ if(S.finished)return resultView();
+ const title={unit:`Unit ${U[S.unit]?.n} quiz`,review:"Spaced review",drill:"Weak-spot drill",mock:"Mock exam",recallq:"Recall sprint"}[S.mode];
+ return `<div class="qbox"><div class="qtop"><span>${title} · Question ${S.i+1} of ${S.list.length}</span>${mock?`<span class="timer" id="timer"></span>`:`<span>${esc(q.cite||"")}</span>`}</div>
+ <div class="meter"><i style="width:${(S.i)/S.list.length*100}%"></i></div>
+ <div class="card"><p class="qtext">${q.q}</p><div class="opts">${it.order.map((oi,j)=>{let c="opt";
+  if(mock){if(it.pick===oi)c+=" sel"}else if(ans){if(oi===q.a)c+=" right";else if(oi===it.pick)c+=" wrong"}
+  return `<button class="${c}" data-pick="${oi}"><span class="k">${"ABCD"[j]}</span><span>${q.o[oi]}${!mock&&ans&&q.w&&q.w[oi]?`<div class="why">${q.w[oi]}</div>`:""}</span></button>`}).join("")}</div>
+ ${!mock&&ans?`<div class="callout ${it.pick===q.a?"take":""}"><span class="lab">${it.pick===q.a?"Correct":"The answer is "+"ABCD"[it.order.indexOf(q.a)]}</span>${q.ex}</div>`:""}
+ <div class="row" style="margin-top:12px">${S.i>0&&mock?`<button class="btn alt" data-prev>← Prev</button>`:""}
+ ${mock?`<button class="btn alt" data-flag>${it.flag?"⚑ Flagged":"⚐ Flag"}</button>`:""}
+ <button class="btn" data-nextq ${!mock&&!ans?"disabled":""}>${S.i===S.list.length-1?(mock?"Review & submit":"Finish"):"Next →"}</button></div></div>
+ ${mock?`<div class="dots">${S.list.map((x,k)=>`<button class="${x.pick!=null?"ans":""} ${x.flag?"flag":""} ${k===S.i?"cur":""}" data-jump="${k}">${k+1}</button>`).join("")}</div><button class="btn alt" data-submit>Submit exam</button>`:""}</div>`}
+function record(q,ok){const r=P.q[q.id]||{seen:0,c:0,w:0,box:0,due:""};r.seen++;r.last=ok?1:0;
+ if(ok){r.c++;r.box=Math.min(4,r.box+1)}else{r.w++;r.box=0}
+ r.due=new Date(Date.now()+[0,1,2,4,7][r.box]*864e5).toISOString().slice(0,10);P.q[q.id]=r}
+function finish(){clearInterval(timerId);const n=S.list.length,c=S.list.filter(x=>x.pick===x.q.a).length,pct=Math.round(c/n*100);
+ if(S.mode==="mock"){S.list.forEach(x=>record(x.q,x.pick===x.q.a));const pass=pct>=EXAM.pass;P.mocks.push({date:today(),n,score:pct,pass,full:!!S.full});addXP(pass?150:60,"mock exam")}
+ if(S.mode==="unit"){const prev=P.quiz[S.unit]?.best||0;P.quiz[S.unit]={best:Math.max(prev,pct),last:pct};addXP(40+Math.round(pct/5),"unit quiz")}
+ if(S.mode==="review"||S.mode==="drill"||S.mode==="recallq")addXP(20,"practice");
+ S.finished=true;S.score={n,c,pct};save();render()}
+function resultView(){const {n,c,pct}=S.score,pass=pct>=EXAM.pass;
+ const by=DOMAINS.map(d=>{const xs=S.list.filter(x=>x.q.domain===d.id);if(!xs.length)return"";const k=xs.filter(x=>x.pick===x.q.a).length;
+  return `<div class="dom"><span>${esc(d.name)}</span><span class="pct">${k}/${xs.length}</span><div class="meter"><i style="width:${k/xs.length*100}%"></i></div></div>`}).join("");
+ const miss=S.list.filter(x=>x.pick!==x.q.a);
+ return `<div class="qbox"><div class="card result"><p class="muted">${S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
+ <p>${c} of ${n} correct · ${pass?"at or above the 76% passing line":"below the 76% passing line — review the misses below"}</p>${by}
+ <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="home">Dashboard</button>${S.unit?`<button class="btn alt" data-go="unit" data-u="${S.unit}">Back to unit</button>`:""}</div></div>
+ ${miss.length?`<h3 style="margin-top:20px">Review your misses (${miss.length})</h3>${miss.map(x=>`<div class="card" style="margin-bottom:10px"><p><b>${x.q.q}</b></p><p class="small">Your answer: ${x.pick==null?"(blank)":x.q.o[x.pick]}<br><span style="color:var(--good)">Correct: ${x.q.o[x.q.a]}</span></p><p class="small muted">${x.q.ex} <i>${esc(x.q.cite||"")}</i></p></div>`).join("")}`:""}</div>`}
+function tick(){const el=$("#timer");if(!el||!S||S.mode!=="mock")return;const left=Math.max(0,S.end-Date.now()),m=Math.floor(left/6e4),s=Math.floor(left%6e4/1e3);
+ el.textContent=`⏱ ${m}:${String(s).padStart(2,"0")}`;el.classList.toggle("low",left<5*6e4);if(left<=0)finish()}
+
+/* ===== recall mode ===== */
+let R=null;
+function recallView(){const u=U[view.u];if(!R||R.u!==u.id)R={u:u.id,cards:shuffle(u.terms),i:0,flip:false};const c=R.cards[R.i];
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><button data-go="unit" data-u="${u.id}">Unit ${u.n}</button><span>›</span><span>Recall</span></div>
+ <h2>Recall: ${esc(u.title)}</h2><p class="muted">Say the meaning out loud, then tap to flip. Card ${R.i+1} of ${R.cards.length}.</p>
+ <div class="flash"><div class="inner" data-flip role="button" tabindex="0">${R.flip?`<div>${c.d}</div>`:`<div class="term">${esc(c.t)}</div>`}</div></div>
+ <div class="row" style="justify-content:center"><button class="btn alt" data-rc="-1">← Prev</button><button class="btn" data-rc="1">Next →</button><button class="btn hot" data-sprint="${u.id}">Recall sprint · 20 Qs</button></div>`}
+
+/* ===== exam-week plan ===== */
+const PLAN_DAYS=[["2026-12-01","Unit 1 Tree Biology"],["2026-12-02","Unit 2 Pruning + start Unit 3 Safe Work"],["2026-12-03","Finish Unit 3 + Unit 4 Tree Risk"],["2026-12-04","Unit 5 Diagnosis & Treatment + Unit 6 Construction"],["2026-12-05","Unit 7 Installation + Unit 8 Tree ID & Selection"],["2026-12-06","Unit 9 Soil + Unit 10 Urban Forestry"],["2026-12-07","Full 200-question timed mock exam"],["2026-12-08","Weak-spot drills + spaced review, early night"]];
+function planView(){const days=[["Mon Nov 30 – Tue Dec 1","Unit 1 Tree Biology (foundation for everything else)"],["Wed Dec 2","Unit 2 Pruning (14%) + Unit 3 Safe Work (15%) — the two heaviest domains"],["Thu Dec 3","Unit 3 finish + Unit 4 Tree Risk (11%)"],["Fri Dec 4","Unit 5 Diagnosis & Treatment + Unit 6 Trees & Construction"],["Sat Dec 5","Unit 7 Installation + Unit 8 Tree ID & Selection"],["Sun Dec 6","Unit 9 Soil + Unit 10 Urban Forestry"],["Mon Dec 7","Full 200-question timed mock. Review every miss."],["Tue Dec 8","Weak-spot drills + spaced review only. Light day, early night."],["Wed Dec 9","Exam day. Eat, arrive early, answer every question — no penalty for guessing."]];
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Exam-week plan</span></div><h1>Nine days to exam day</h1>
+ <p class="muted">The plan front-loads the heaviest domains. Each unit is about 3–4 hours of 20-minute blocks; on a tight day, do the lessons for parts you find hard and take the unit quiz.</p>
+ <div class="card" id="reminders" style="margin-bottom:16px;border-color:var(--orange)"><h3>📅 Get reminders on your phone</h3>
+ <p class="small">Adds one study session a day (Dec 1–8) plus exam day to your phone's calendar, each with an alert, so your phone reminds you even when this page is closed.</p>
+ <div class="row"><label for="remt" class="small">Study time each day</label><input id="remt" type="time" value="${esc(P.remTime||"19:00")}" style="font:16px Inter;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
+ <label for="exmt" class="small">Exam start time</label><input id="exmt" type="time" value="${esc(P.examTime||"08:00")}" style="font:16px Inter;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></div>
+ <div class="row" style="margin-top:10px"><button class="btn hot" data-ics>Add all to my calendar (.ics)</button></div>
+ <details style="margin-top:10px"><summary class="small">Use Google Calendar instead (one tap per day)</summary><div id="gcal" class="small"></div></details>
+ <p class="small muted">iPhone: tap the file, then "Add All". Android: open the file with Google Calendar.</p></div>
+ <div class="card"><table class="mini stack"><thead><tr><th>Day</th><th>Focus</th></tr></thead><tbody>${days.map(([d,f])=>`<tr><td><b>${d}</b></td><td>${f}</td></tr>`).join("")}</tbody></table></div>
+ <h3 style="margin-top:22px">Exam facts</h3><table class="mini"><tbody>
+ <tr><td>Questions</td><td>200 multiple choice (about 20 unscored pretest items)</td></tr><tr><td>Time</td><td>3.5 hours (210 minutes)</td></tr><tr><td>Passing score</td><td>76%</td></tr><tr><td>Outline</td><td>Job Task Analysis 2022, 10 domains</td></tr></tbody></table>
+ <table class="mini"><thead><tr><th>Domain</th><th style="text-align:right">Weight</th></tr></thead><tbody>${DOMAINS.slice().sort((a,b)=>b.w-a.w).map(d=>`<tr><td>${esc(d.name)}</td><td style="text-align:right">${d.w}%</td></tr>`).join("")}</tbody></table>`}
+
+
+/* ===== phone reminders (.ics / Google Calendar) ===== */
+let dl=null;(async()=>{try{dl=await window.claude?.use?.("downloads")}catch(e){}})();
+const APPURL=()=>{try{return location.href.split("#")[0]}catch(e){return""}};
+function stamp(d,t){return d.replace(/-/g,"")+"T"+t.replace(":","")+"00"}
+function addMin(t,m){let [h,mm]=t.split(":").map(Number);mm+=m;h+=Math.floor(mm/60);mm%=60;return String(h%24).padStart(2,"0")+":"+String(mm).padStart(2,"0")}
+function events(){const st=P.remTime||"19:00",ex=P.examTime||"08:00";
+ return PLAN_DAYS.map(([d,f])=>({d,t:st,end:addMin(st,60),title:"Arborist Quest: "+f,desc:"Study 3 blocks of 20 minutes in Arborist Quest. "+APPURL(),alarms:[0,15]}))
+ .concat([{d:"2026-12-09",t:ex,end:addMin(ex,210),title:"ISA Certified Arborist exam",desc:"Bring your ID. 200 questions, 3.5 hours, 76% to pass. Answer every question.",alarms:[90,720]}])}
+function buildICS(){const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Arborist Quest//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];const now=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+ events().forEach((e,i)=>{L.push("BEGIN:VEVENT","UID:arbquest-"+e.d+"-"+i+"@arboristquest","DTSTAMP:"+now,"DTSTART:"+stamp(e.d,e.t),"DTEND:"+stamp(e.d,e.end),"SUMMARY:"+e.title.replace(/[,;]/g,"\\$&"),"DESCRIPTION:"+e.desc.replace(/[,;]/g,"\\$&"));
+  e.alarms.forEach(m=>L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e.title.replace(/[,;]/g,"\\$&"),"TRIGGER:-PT"+m+"M","END:VALARM"));L.push("END:VEVENT")});
+ L.push("END:VCALENDAR");return L.join("\r\n")}
+function gcalLinks(){const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"America/New_York";
+ return events().map(e=>`<p><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.title)}&dates=${stamp(e.d,e.t)}/${stamp(e.d,e.end)}&ctz=${encodeURIComponent(tz)}&details=${encodeURIComponent(e.desc)}" target="_blank" rel="noopener">${esc(e.d.slice(5).replace("-","/"))} · ${esc(e.title)}</a></p>`).join("")}
+async function saveICS(btn){P.remTime=$("#remt")?.value||P.remTime;P.examTime=$("#exmt")?.value||P.examTime;save();
+ if(!dl&&!window.claude){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buildICS()],{type:"text/calendar"}));a.download="arborist-quest-reminders.ics";document.body.appendChild(a);a.click();a.remove();toast("Downloaded — open it to add the reminders");return}
+ if(!dl){toast("Your browser blocked the file — use the Google Calendar links below");const g=document.querySelector("#reminders details");if(g){g.open=true;$("#gcal").innerHTML=gcalLinks()}return}
+ try{await dl.save({filename:"arborist-quest-reminders.ics",data:new Blob([buildICS()],{type:"text/calendar"})});toast("Saved — open it to add the reminders")}catch(e){toast("Not saved — try the Google Calendar links");const g=document.querySelector("#reminders details");if(g)g.open=true}}
+/* ===== events ===== */
+function bindAfter(){if(view.v==="plan"){const g=$("#gcal");if(g)g.innerHTML=gcalLinks();["remt","exmt"].forEach(id=>{const el=$("#"+id);if(el)el.onchange=()=>{P[id==="remt"?"remTime":"examTime"]=el.value;save();$("#gcal").innerHTML=gcalLinks()}})}if(view.v==="part")renderQuickCheck();if(view.v==="quiz"&&S&&S.mode==="mock"&&!S.finished){tick();clearInterval(timerId);timerId=setInterval(tick,1000)}}
+document.addEventListener("click",e=>{const t=e.target.closest("button,[data-flip]");if(!t||t.disabled)return;const d=t.dataset;
+ if(d.go){const v={v:d.go};if(d.u)v.u=d.u;if(d.i!=null)v.i=+d.i;if(d.go==="mockstart")v.v="mockstart";go(v);return}
+ if("next" in d){const nb=nextBlock();if(nb.v!=="quiz")go(nb);else if(nb.mode==="unit")startSession("unit",U[nb.u].questions,{unit:nb.u});else startSession("review",shuffle(dueReview()).slice(0,25));return}
+ if("read" in d){readAloud();return}
+ if("auth" in d){authBox();return}
+ if("ics" in d){saveICS(t);return}
+ if("finish" in d){const u=U[view.u],p=u.parts[view.i],a=P.parts[u.id]=P.parts[u.id]||[];if(!a.includes(p.id)){a.push(p.id);addXP(25,"lesson part")}
+  if(view.i<u.parts.length-1)go({v:"part",u:u.id,i:view.i+1});else go({v:"unit",u:u.id});return}
+ if(d.quiz){startSession("unit",U[d.quiz].questions,{unit:d.quiz});return}
+ if("review" in d){startSession("review",shuffle(dueReview()).slice(0,25));return}
+ if("drill" in d){const acc={};ALLQ.forEach(q=>{const r=P.q[q.id];const k=q.obj||q.domain;acc[k]=acc[k]||{c:0,n:0};if(r&&r.seen){acc[k].n+=r.seen;acc[k].c+=r.c}});
+  const score=q=>{const a=acc[q.obj||q.domain];return a&&a.n?a.c/a.n:0.5};startSession("drill",shuffle(ALLQ).sort((a,b)=>score(a)-score(b)).slice(0,15));return}
+ if(d.mockgo){startSession("mock",weightedMock(+d.mockgo),{full:d.full==="1",end:Date.now()+(+d.mins)*6e4});return}
+ if(d.recall){R=null;go({v:"recall",u:d.recall});return}
+ if(d.sprint){startSession("recallq",shuffle(U[d.sprint].questions).slice(0,20),{unit:d.sprint});return}
+ if("flip" in d){R.flip=!R.flip;render();return}
+ if(d.rc){R.i=(R.i+(+d.rc)+R.cards.length)%R.cards.length;R.flip=false;render();return}
+ if(!S)return;const it=S.list[S.i];
+ if(d.pick!=null){if(S.mode!=="mock"&&it.pick!=null)return;it.pick=+d.pick;if(S.mode!=="mock"){const ok=it.pick===it.q.a;record(it.q,ok);if(ok)addXP(4);else save()}render();return}
+ if("flag" in d){it.flag=!it.flag;render();return}
+ if("prev" in d){S.i--;render();return}
+ if(d.jump){S.i=+d.jump;render();return}
+ if("submit" in d){const un=S.list.filter(x=>x.pick==null).length;if(un&&!t.dataset.sure){t.dataset.sure=1;t.textContent=`${un} unanswered — tap again to submit`;return}finish();return}
+ if("nextq" in d){if(S.i<S.list.length-1){S.i++;render();window.scrollTo(0,0)}else if(S.mode==="mock"){const b=document.querySelector("[data-submit]");b&&b.click()}else finish()}});
+document.addEventListener("keydown",e=>{if(e.target.matches("[data-flip]")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.target.click()}});
+window.addEventListener("hashchange",()=>{const v=fromHash();if(v.v!==view.v||v.u!==view.u||v.i!==view.i){view=v;render()}});
+view=fromHash();render();
+}
+</script>
+</body></html>
