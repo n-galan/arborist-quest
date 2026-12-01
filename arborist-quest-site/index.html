@@ -539,7 +539,7 @@ function qAcc(list){let c=0,n=0;list.forEach(q=>{const r=P.q[q.id];if(r&&r.seen)
 function domainReady(d){const us=UNITS.filter(u=>u.domain===d.id);if(!us.length)return 0;
  let s=0;us.forEach(u=>{const pf=partsDone(u)/u.parts.length;const qb=(P.quiz[u.id]?.best||0)/100;s+=0.35*pf+0.65*Math.max(qb,qAcc(u.questions))});return s/us.length}
 const overall=()=>DOMAINS.reduce((s,d)=>s+d.w*domainReady(d),0);
-function rank(){const n=UNITS.filter(unitComplete).length;if(P.mocks.some(m=>m.full&&m.pass))return RANKS.length-1;
+function rank(){const n=UNITS.filter(unitComplete).length;if(P.mocks.some(m=>m.full&&m.pass&&m.final))return RANKS.length-1;
  let r=0;RANKS.forEach((k,i)=>{if(i<RANKS.length-1&&n>=k.u)r=i});return r}
 const level=()=>Math.floor(P.xp/200)+1;
 function daysLeft(){return Math.max(0,Math.ceil((new Date(EXAM.date+"T08:00:00")-new Date())/864e5))}
@@ -564,7 +564,7 @@ function fromHash(){const h=(location.hash||"").slice(1);let m;
  if(U[h])return{v:"unit",u:h};if((m=h.match(/^(u\d\d)-p(\d+)$/))&&U[m[1]])return{v:"part",u:m[1],i:+m[2]-1};
  if(["plan","mock","review"].includes(h))return h==="plan"?{v:"plan"}:{v:"home"};return{v:"home"}}
 function render(){hud();const m=$("#main");
- const f={home,unit:unitView,part:partView,quiz:quizView,recall:recallView,plan:planView,mockstart:mockStart}[view.v]||home;m.innerHTML=f();bindAfter()}
+ const f={home,unit:unitView,part:partView,quiz:quizView,recall:recallView,plan:planView,mockstart:mockStart,final:finalStart}[view.v]||home;m.innerHTML=f();bindAfter()}
 
 /* ===== dashboard ===== */
 function ringDial(p){const R=[140,118,96,74,52],n=R.length;let s="";
@@ -602,6 +602,7 @@ function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
   const d=partsDone(u),q=P.quiz[u.id];return `<div class="card unitcard"><div class="top"><span class="num">Unit ${n} · ${esc(u.chapters)}</span>${unitComplete(u)?`<span class="pill ok">complete</span>`:`<span class="pill">${d}/${u.parts.length} parts</span>`}</div>
   <h3>${esc(u.title)}</h3><p class="small muted">${esc(u.blurb)}</p><div class="meter"><i style="width:${d/u.parts.length*100}%"></i></div>
   <div class="row"><button class="btn" data-go="unit" data-u="${u.id}">${d?"Continue":"Start"}</button>${q?`<span class="small muted">Quiz best ${q.best}%</span>`:""}</div></div>`}).join("")}</div>
+ <div class="card" style="margin-top:14px;border:2px solid var(--orange);display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><span class="num">Course finale</span><h3>Final practice exam</h3><p class="small muted">200 questions · 3.5 hours · 76% to pass · a new exam every attempt. ${allDone()?"Unlocked — this is your dress rehearsal.":`Unlocks when all 10 units are complete (${UNITS.filter(unitComplete).length}/10).`}</p></div><button class="btn ${allDone()?"hot":"alt"}" data-go="final">${allDone()?"Start final exam":"🔒 See what's in it"}</button></div>
  <p class="foot">Built from the ISA Arborists' Certification Study Guide (2022) and the ISA exam outline (Job Task Analysis 2022). All practice questions are original. ${SB?(SBU?"Signed in — progress syncs to your account.":"Sign in (top right) to save progress to your account across devices; otherwise it saves in this browser."):"Progress saves to your account when signed in, and to this browser either way."}</p>`}
 
 /* ===== unit page ===== */
@@ -651,16 +652,28 @@ async function readAloud(){const el=$("#lessonText");if(!el)return;if(reading){s
 /* ===== question sessions: unit quiz, review, drill, mock ===== */
 let S=null,timerId=null;
 function startSession(mode,list,opts={}){S={mode,list:list.map(q=>({q,order:shuffle([0,1,2,3].slice(0,q.o.length)),pick:null,flag:false})),i:0,start:Date.now(),...opts};go({v:"quiz",mode})}
-function weightedMock(n){const out=[];const built=DOMAINS.filter(d=>ALLQ.some(q=>q.domain===d.id));const tw=built.reduce((s,d)=>s+d.w,0);
- built.forEach(d=>{const pool=shuffle(ALLQ.filter(q=>q.domain===d.id));const k=Math.min(pool.length,Math.round(n*d.w/tw));out.push(...pool.slice(0,k))});return shuffle(out)}
+function weightedMock(n,avoid){avoid=new Set(avoid||[]);const built=DOMAINS.filter(d=>ALLQ.some(q=>q.domain===d.id));const tw=built.reduce((s,d)=>s+d.w,0);
+ const want=built.map(d=>({d,k:Math.floor(n*d.w/tw),r:n*d.w/tw%1}));let left=n-want.reduce((s,x)=>s+x.k,0);
+ want.slice().sort((a,b)=>b.r-a.r).forEach(x=>{if(left>0){x.k++;left--}});
+ const out=[];want.forEach(({d,k})=>{const pool=ALLQ.filter(q=>q.domain===d.id);const fresh=shuffle(pool.filter(q=>!avoid.has(q.id))),seen=shuffle(pool.filter(q=>avoid.has(q.id)));out.push(...fresh.concat(seen).slice(0,k))});
+ if(out.length<n){const have=new Set(out.map(q=>q.id));out.push(...shuffle(ALLQ.filter(q=>!have.has(q.id))).slice(0,n-out.length))}
+ return shuffle(out)}
+const allBuilt=()=>UNITS.length>=10;const allDone=()=>allBuilt()&&UNITS.every(unitComplete);
+function finalStart(){const ok=allDone(),done=UNITS.filter(unitComplete).length,tries=P.mocks.filter(m=>m.final);
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Final practice exam</span></div><div class="qbox card">
+ <h2>Final practice exam</h2><p>This is a full rehearsal of the real exam, so nothing here should surprise you on exam day:</p>
+ <ul class="points"><li><b>200 questions</b> across all 10 domains, in the exam's official proportions</li><li><b>3 hours 30 minutes</b> on one clock that keeps running, just like the test center</li><li>No feedback until you submit. Flag questions and jump back to them.</li><li><b>20 questions are unscored "pretest" items.</b> You won't know which ones, just like the real exam, and you're scored on the other 180.</li><li><b>76% to pass</b>, with a breakdown by domain at the end</li><li><b>Different every time:</b> new questions are drawn ahead of ones you saw last attempt, and the order and answer positions are reshuffled</li></ul>
+ ${ok?`<div class="row"><button class="btn hot" data-finalgo>Start final exam · 200 questions · 210 min</button><button class="btn alt" data-go="home">Not yet</button></div>`
+ :`<div class="callout"><span class="lab">🔒 Unlocks at the end of the course</span>Finish all 10 units (every lesson part plus the unit quiz). ${allBuilt()?`You've completed ${done} of 10.`:`Units built so far: ${UNITS.length} of 10.`} Until then, use the timed practice mock, which draws from the units that are ready.</div><button class="btn" data-go="mockstart">Take a practice mock instead</button>`}
+ ${tries.length?`<h3 style="margin-top:18px">Your attempts</h3><table class="mini"><tbody>${tries.slice().reverse().map(m=>`<tr><td>${esc(m.date)}</td><td style="text-align:right">${m.score}%</td><td>${m.pass?"Pass":"Below 76%"}</td></tr>`).join("")}</tbody></table>`:""}</div>`}
 function mockStart(){const full=ALLQ.length>=EXAM.q&&UNITS.length>=10,n=Math.min(EXAM.q,ALLQ.length),mins=Math.max(5,Math.round(EXAM.mins*n/EXAM.q));
  return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Mock exam</span></div><div class="qbox card">
  <h2>Timed mock exam</h2><p>The real exam: <b>200 multiple-choice questions</b>, <b>3.5 hours</b>, <b>76% to pass</b>, no penalty for guessing. About 20 questions are unscored pretest items you can't spot, so answer everything.</p>
- ${full?`<p>This is a full-length mock built to the exam's domain weights. Passing it earns the top rank.</p>`:`<p class="callout"><span class="lab">Practice mock</span>The question bank currently covers ${UNITS.length} of 10 units (${ALLQ.length} questions). This mock uses ${n} questions weighted by domain, with time scaled to the real pace (~63 seconds a question). The full 200-question mock unlocks when all 10 units are built.</p>`}
+ ${full?`<p>A full-length practice mock built to the exam's domain weights. For the complete rehearsal with unscored pretest items, take the <button class="btn alt" style="min-height:34px;padding:2px 10px" data-go="final">final exam</button>.</p>`:`<p class="callout"><span class="lab">Practice mock</span>The question bank currently covers ${UNITS.length} of 10 units (${ALLQ.length} questions). This mock uses ${n} questions weighted by domain, with time scaled to the real pace (~63 seconds a question). The full 200-question final exam unlocks at the end of the course.</p>`}
  <div class="row"><button class="btn hot" data-mockgo="${n}" data-mins="${mins}" data-full="${full?1:0}">Start · ${n} questions · ${mins} min</button><button class="btn alt" data-go="home">Not yet</button></div></div>`}
 function quizView(){if(!S)return home();const it=S.list[S.i],q=it.q,mock=S.mode==="mock",ans=it.pick!=null;
  if(S.finished)return resultView();
- const title={unit:`Unit ${U[S.unit]?.n} quiz`,review:"Spaced review",drill:"Weak-spot drill",mock:"Mock exam",recallq:"Recall sprint"}[S.mode];
+ const title={unit:`Unit ${U[S.unit]?.n} quiz`,review:"Spaced review",drill:"Weak-spot drill",mock:S.final?"Final practice exam":"Mock exam",recallq:"Recall sprint"}[S.mode];
  return `<div class="qbox"><div class="qtop"><span>${title} · Question ${S.i+1} of ${S.list.length}</span>${mock?`<span class="timer" id="timer"></span>`:`<span>${esc(q.cite||"")}</span>`}</div>
  <div class="meter"><i style="width:${(S.i)/S.list.length*100}%"></i></div>
  <div class="card"><p class="qtext">${q.q}</p><div class="opts">${it.order.map((oi,j)=>{let c="opt";
@@ -674,8 +687,8 @@ function quizView(){if(!S)return home();const it=S.list[S.i],q=it.q,mock=S.mode=
 function record(q,ok){const r=P.q[q.id]||{seen:0,c:0,w:0,box:0,due:""};r.seen++;r.last=ok?1:0;
  if(ok){r.c++;r.box=Math.min(4,r.box+1)}else{r.w++;r.box=0}
  r.due=new Date(Date.now()+[0,1,2,4,7][r.box]*864e5).toISOString().slice(0,10);P.q[q.id]=r}
-function finish(){clearInterval(timerId);const n=S.list.length,c=S.list.filter(x=>x.pick===x.q.a).length,pct=Math.round(c/n*100);
- if(S.mode==="mock"){S.list.forEach(x=>record(x.q,x.pick===x.q.a));const pass=pct>=EXAM.pass;P.mocks.push({date:today(),n,score:pct,pass,full:!!S.full});addXP(pass?150:60,"mock exam")}
+function finish(){clearInterval(timerId);const sc=S.pre?S.list.filter(x=>!S.pre.has(x.q.id)):S.list;const n=sc.length,c=sc.filter(x=>x.pick===x.q.a).length,pct=Math.round(c/n*100);
+ if(S.mode==="mock"){S.list.forEach(x=>record(x.q,x.pick===x.q.a));const pass=pct>=EXAM.pass;P.mocks.push({date:today(),n,score:pct,pass,full:!!S.full,final:!!S.final});addXP(pass?150:60,"mock exam")}
  if(S.mode==="unit"){const prev=P.quiz[S.unit]?.best||0;P.quiz[S.unit]={best:Math.max(prev,pct),last:pct};addXP(40+Math.round(pct/5),"unit quiz")}
  if(S.mode==="review"||S.mode==="drill"||S.mode==="recallq")addXP(20,"practice");
  S.finished=true;S.score={n,c,pct};save();render()}
@@ -683,8 +696,8 @@ function resultView(){const {n,c,pct}=S.score,pass=pct>=EXAM.pass;
  const by=DOMAINS.map(d=>{const xs=S.list.filter(x=>x.q.domain===d.id);if(!xs.length)return"";const k=xs.filter(x=>x.pick===x.q.a).length;
   return `<div class="dom"><span>${esc(d.name)}</span><span class="pct">${k}/${xs.length}</span><div class="meter"><i style="width:${k/xs.length*100}%"></i></div></div>`}).join("");
  const miss=S.list.filter(x=>x.pick!==x.q.a);
- return `<div class="qbox"><div class="card result"><p class="muted">${S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
- <p>${c} of ${n} correct · ${pass?"at or above the 76% passing line":"below the 76% passing line — review the misses below"}</p>${by}
+ return `<div class="qbox"><div class="card result"><p class="muted">${S.final?"Final practice exam result":S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
+ ${S.final?`<p class="small muted">Scored on ${n} questions; ${S.list.length-n} were unscored pretest items, as on the real exam.</p>`:""}<p>${c} of ${n} correct · ${pass?"at or above the 76% passing line":"below the 76% passing line — review the misses below"}</p>${by}
  <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="home">Dashboard</button>${S.unit?`<button class="btn alt" data-go="unit" data-u="${S.unit}">Back to unit</button>`:""}</div></div>
  ${miss.length?`<h3 style="margin-top:20px">Review your misses (${miss.length})</h3>${miss.map(x=>`<div class="card" style="margin-bottom:10px"><p><b>${x.q.q}</b></p><p class="small">Your answer: ${x.pick==null?"(blank)":x.q.o[x.pick]}<br><span style="color:var(--good)">Correct: ${x.q.o[x.q.a]}</span></p><p class="small muted">${x.q.ex} <i>${esc(x.q.cite||"")}</i></p></div>`).join("")}`:""}</div>`}
 function tick(){const el=$("#timer");if(!el||!S||S.mode!=="mock")return;const left=Math.max(0,S.end-Date.now()),m=Math.floor(left/6e4),s=Math.floor(left%6e4/1e3);
@@ -748,6 +761,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-fli
  if("review" in d){startSession("review",shuffle(dueReview()).slice(0,25));return}
  if("drill" in d){const acc={};ALLQ.forEach(q=>{const r=P.q[q.id];const k=q.obj||q.domain;acc[k]=acc[k]||{c:0,n:0};if(r&&r.seen){acc[k].n+=r.seen;acc[k].c+=r.c}});
   const score=q=>{const a=acc[q.obj||q.domain];return a&&a.n?a.c/a.n:0.5};startSession("drill",shuffle(ALLQ).sort((a,b)=>score(a)-score(b)).slice(0,15));return}
+ if("finalgo" in d){if(!allDone())return;const qs=weightedMock(EXAM.q,P.lastFinal);P.lastFinal=qs.map(q=>q.id);const pre=new Set(shuffle(qs.map(q=>q.id)).slice(0,EXAM.q-EXAM.scored));save();startSession("mock",qs,{full:true,final:true,pre,end:Date.now()+EXAM.mins*6e4});return}
  if(d.mockgo){startSession("mock",weightedMock(+d.mockgo),{full:d.full==="1",end:Date.now()+(+d.mins)*6e4});return}
  if(d.recall){R=null;go({v:"recall",u:d.recall});return}
  if(d.sprint){startSession("recallq",shuffle(U[d.sprint].questions).slice(0,20),{unit:d.sprint});return}
