@@ -531,7 +531,7 @@ function mergeP(a,b){if(!b||typeof b!=="object")return a;if(!a||typeof a!=="obje
  const sa=a.streak||{},sb=b.streak||{};o.streak=(sa.last||"")>(sb.last||"")?sa:(sb.last||"")>(sa.last||"")?sb:((sa.n||0)>=(sb.n||0)?sa:sb);
  const seen=new Set();o.mocks=[...(b.mocks||[]),...(a.mocks||[])].filter(m=>{const k=[m.date,m.n,m.score,m.final?1:0].join("|");if(seen.has(k))return false;seen.add(k);return true});
  o.done=[...new Set([...(a.done||[]),...(b.done||[])])];
- ["examDate","examTime","remTime","lastFinal"].forEach(k=>{o[k]=a[k]??b[k]});return o}
+ ["name","examDate","examTime","remTime","lastFinal"].forEach(k=>{o[k]=a[k]??b[k]});return o}
 try{const s=localStorage.getItem(LS);if(s)P=mergeP(JSON.parse(s),P)}catch(e){}
 let dbDoc=null,saving=false,pending=false;
 /* website login: Supabase (email sign-in link), when site/config.js provides keys */
@@ -542,17 +542,39 @@ async function sbLoad(){const {data,error}=await SB.from("progress").select("dat
  if(error){console.warn(error.message);render();return}P=mergeP(P,data&&data.data);try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}sbSave();render()}
 if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase){try{SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
  SB.auth.getSession().then(({data})=>{SBU=data.session?.user||null;if(SBU)sbLoad();else hud()});
- SB.auth.onAuthStateChange((ev,ses)=>{const was=SBU;SBU=ses?.user||null;if(SBU&&!was){sbLoad();toast("Signed in — progress will sync")}else hud()})}catch(e){SB=null}}
+ SB.auth.onAuthStateChange((ev,ses)=>{const was=SBU;SBU=ses?.user||null;if(ev==="PASSWORD_RECOVERY"){setTimeout(()=>authBox("newpw"),300)}if(SBU&&!was){const an=SBU.user_metadata?.name;if(an&&!P.name)P.name=an;sbLoad();toast(P.name?`Welcome, ${P.name}! Progress will sync`:"Signed in — progress will sync")}else hud()})}catch(e){SB=null}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}sbSave();
  if(!dbDoc)return; if(saving){pending=true;return}
  saving=true;dbDoc.set(P).catch(()=>{}).finally(()=>{saving=false;if(pending){pending=false;save()}})}
-function authBox(){const m=document.createElement("div");m.className="modal";m.innerHTML=SBU?`<div class="card"><h3>Signed in</h3><p class="small">${esc(SBU.email||"")}</p><p class="small muted">Your progress saves to your account and follows you to any device.</p><div class="row"><button class="btn alt" data-close>Close</button><button class="btn" data-signout>Sign out</button></div></div>`:
- `<form class="card" id="signin"><h3>Sign in to save your progress</h3><p class="small muted">Enter your email and we'll send you a sign-in link. No password needed. Your progress then follows you to any phone or computer.</p>
- <label for="em" class="small">Email</label><input id="em" type="email" required autocomplete="email" style="width:100%;font:16px Inter;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);margin:4px 0 12px">
- <div class="row"><button type="button" class="btn alt" data-close>Cancel</button><button class="btn hot" type="submit">Email me a link</button></div><p class="small" id="msg"></p></form>`;
- document.body.appendChild(m);m.addEventListener("click",async e=>{if(e.target===m||e.target.closest("[data-close]"))m.remove();if(e.target.closest("[data-signout]")){await SB.auth.signOut();m.remove();hud()}});
- const f=m.querySelector("#signin");if(f){f.querySelector("input").focus();f.onsubmit=async e=>{e.preventDefault();const em=f.querySelector("input").value.trim();const msg=f.querySelector("#msg");msg.textContent="Sending…";
-  const {error}=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});msg.textContent=error?"Couldn't send: "+error.message:"Check your email and tap the link. You can close this.";}}}
+const INP='style="width:100%;font:16px Nunito,system-ui,sans-serif;min-height:48px;padding:8px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);margin:4px 0 12px"';
+function friendly(e){const m=(e&&e.message)||String(e);if(/not authorized/i.test(m))return "Email sign-in links aren't switched on yet. Use the Password tab for now.";if(/sending confirmation|confirmation email/i.test(m))return "We couldn't send the confirmation email yet. Ask the person who shared this app to check its email settings.";if(/rate limit/i.test(m))return "Too many emails were sent just now. Try again in a little while, or use the Password tab.";if(/Invalid login/i.test(m))return "That email and password don't match. Try again, or tap “Forgot password?”.";if(/already registered/i.test(m))return "There's already an account with that email. Use Sign in instead.";if(/at least 6/i.test(m))return "Passwords need at least 6 characters.";return m}
+function authBox(mode){const m=document.createElement("div");m.className="modal";mode=mode||"pw";
+ if(SBU){m.innerHTML=`<div class="card">${mascot("happy")}<h3>${esc(nm()?`Hi ${nm()}!`:"Signed in")}</h3><p class="small">${esc(SBU.email||"")}</p><p class="small muted">Your progress saves to your account and follows you to any device.</p><div class="row"><button class="btn alt" data-close>Close</button><button class="btn" data-signout>Sign out</button></div></div>`}
+ else if(mode==="newpw"){m.innerHTML=`<form class="card" id="npw"><h3>Choose a new password</h3><label for="np" class="small">New password (6+ characters)</label><input id="np" type="password" minlength="6" required autocomplete="new-password" ${INP}><div class="row"><button class="btn hot" type="submit">Save password</button></div><p class="small" id="msg" role="status"></p></form>`}
+ else m.innerHTML=`<form class="card" id="signin"><h3>Save your progress 🌰</h3><p class="small muted">Sign in and your progress follows you to any phone or computer.</p>
+ <div class="row" role="tablist" style="margin-bottom:10px"><button type="button" class="btn ${mode==="pw"?"":"alt"}" data-amode="pw" style="min-height:40px">Password</button><button type="button" class="btn ${mode==="link"?"":"alt"}" data-amode="link" style="min-height:40px">Email me a link</button></div>
+ <label for="em" class="small">Email</label><input id="em" type="email" required autocomplete="email" ${INP}>
+ ${mode==="pw"?`<label for="an" class="small">Your first name <span class="muted">(for new accounts)</span></label><input id="an" type="text" maxlength="30" autocomplete="given-name" value="${esc(P.name||"")}" ${INP}><label for="pw" class="small">Password (6+ characters)</label><input id="pw" type="password" minlength="6" required autocomplete="current-password" ${INP}>
+ <div class="row"><button class="btn hot" type="submit" data-act="in">Sign in</button><button class="btn" type="submit" data-act="up">Create account</button></div>
+ <p class="small" style="margin:10px 0 0"><button type="button" class="pill" style="border:0;cursor:pointer;min-height:32px" data-forgot>Forgot password?</button></p>`
+ :`<p class="small muted">We'll email you a one-tap sign-in link. No password needed.</p><div class="row"><button class="btn hot" type="submit" data-act="link">Email me a link</button></div>`}
+ <div class="row" style="margin-top:12px"><button type="button" class="btn alt" data-close>Not now</button></div><p class="small" id="msg" role="status"></p></form>`;
+ document.body.appendChild(m);const msg=()=>m.querySelector("#msg"),say=t=>{const x=msg();if(x)x.textContent=t};
+ m.addEventListener("click",async e=>{if(e.target===m||e.target.closest("[data-close]"))m.remove();
+  const am=e.target.closest("[data-amode]");if(am){const em=m.querySelector("#em")?.value;m.remove();authBox(am.dataset.amode);if(em)$(".modal #em").value=em}
+  if(e.target.closest("[data-signout]")){await SB.auth.signOut();m.remove();hud()}
+  if(e.target.closest("[data-forgot]")){const em=m.querySelector("#em").value.trim();if(!em){say("Type your email first, then tap Forgot password.");return}say("Sending…");
+   const {error}=await SB.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});say(error?friendly(error):"Check your email for a reset link.")}});
+ const f=m.querySelector("#signin");if(f){f.querySelector("#em").focus();let act="in";f.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>act=b.dataset.act));
+  f.onsubmit=async e=>{e.preventDefault();const em=f.querySelector("#em").value.trim(),pw=f.querySelector("#pw")?.value;say("One moment…");let r;
+   if(act==="link")r=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});
+   else if(act==="up"){const an=(f.querySelector("#an")?.value||"").trim().slice(0,30);if(an&&!P.name){P.name=an;save()}r=await SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname,data:an?{name:an}:{}}})}
+   else r=await SB.auth.signInWithPassword({email:em,password:pw});
+   if(r.error){say(friendly(r.error));return}
+   if(act==="link"){say("Check your email and tap the link. You can close this.");return}
+   if(act==="up"&&!r.data.session){say("Account created! Check your email to confirm it, then sign in.");return}
+   m.remove()}}
+ const n=m.querySelector("#npw");if(n)n.onsubmit=async e=>{e.preventDefault();const {error}=await SB.auth.updateUser({password:n.querySelector("#np").value});if(error){say(friendly(error));return}m.remove();toast("Password updated — you're signed in")}}
 (async()=>{try{const c=window.claude;if(!c||!c.use)return;const db=await c.use("db");const user=await c.use("user");if(!db||!user)return;
  const id=await user.id();if(!id)return;dbDoc=db.doc("data/users/"+id+"/progress");
  const t=setTimeout(()=>{},10000);const snap=await dbDoc.get().catch(()=>null);clearTimeout(t);
@@ -585,6 +607,8 @@ function planDays(){if(!P.examDate)return[];const out=[],t=today();let L=0;for(l
  for(let i=0;i<S;i++){const a=Math.floor(i*10/S),b=Math.max(a+1,Math.floor((i+1)*10/S));const first=i===0||Math.floor((i-1)*10/S)!==a;
   out.push([addDays(t,i),S>=10?(first?units[a]:`Keep going: ${units[a]} + spaced review`):b-a>=3?`Units ${a+1}–${b}: skim the lessons you find hard, then take each unit quiz`:units.slice(a,b).join(" + ")])}
  tail.forEach((x,j)=>out.push([addDays(t,S+j),x]));return out}
+const nm=()=>(P.name||"").trim();const hi=(a,b)=>nm()?a.replace("{n}",nm()):b;
+function nameForm(id){return `<div class="row"><label for="${id}" class="small"><b>Your name</b></label><input id="${id}" type="text" maxlength="30" autocomplete="given-name" placeholder="First name" value="${esc(P.name||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);max-width:220px"><button class="btn" data-savename="${id}">Save</button></div>`}
 function dateForm(id,label){return `<div class="row"><label for="${id}" class="small"><b>${label}</b></label><input id="${id}" type="date" min="${today()}" value="${esc(P.examDate||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)"><button class="btn" data-savedate="${id}">Save</button></div>`}
 
 /* ===== pixel badge ===== */
@@ -634,9 +658,9 @@ function dueReview(){const d=today();return ALLQ.filter(q=>{const r=P.q[q.id];re
 function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
  const nbLabel=nb.v==="part"?`${U[nb.u].title}: ${U[nb.u].parts[nb.i].title}`:nb.v==="quiz"&&nb.mode==="unit"?`${U[nb.u].title}: unit quiz`:nb.v==="quiz"?"Spaced review":"Practice mock exam";
  return `<section class="hero"><div>
- <div class="buddy">${mascot(p>=.76?"cheer":"happy")}<div class="bubble">${p===0?"Hi! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time.":p<.4?"Nice start! Every block adds a ring.":p<.76?"You're growing fast — keep going!":"You're in the passing zone. So proud of you!"}</div></div>
- ${dl==null?`<div class="card" style="background:var(--butter);margin:8px 0 12px"><h3>When is your exam? 📅</h3><p class="small">Add your exam date and I'll build your day-by-day plan, countdown and phone reminders.</p>${dateForm("exd","Exam date")}</div>`:`<p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · ${esc(niceDate(P.examDate))}`:"Exam day — you've got this!"} <button class="pill" style="border:0;cursor:pointer" data-go="plan">change</button></p>`}
- <h1>Your arborist exam study buddy</h1>
+ <div class="buddy">${mascot(p>=.76?"cheer":"happy")}<div class="bubble">${esc(p===0?hi("Hi {n}! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time.","Hi! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time."):p<.4?hi("Nice start, {n}! Every block adds a ring.","Nice start! Every block adds a ring."):p<.76?hi("You're growing fast, {n} — keep going!","You're growing fast — keep going!"):hi("{n}, you're in the passing zone. So proud of you!","You're in the passing zone. So proud of you!"))}</div></div>
+ ${(!nm()||dl==null)?`<div class="card" style="background:var(--butter);margin:8px 0 12px"><h3>${nm()?`Nice to meet you, ${esc(nm())}! 📅`:"Let's get to know each other 🌱"}</h3><p class="small">${nm()?"":"Tell me your name so I can cheer you on. "}${dl==null?"Add your exam date and I'll build your day-by-day plan, countdown and phone reminders.":""}</p>${nm()?"":nameForm("nmx")}${dl==null?dateForm("exd","Exam date"):""}</div>`:`<p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · ${esc(niceDate(P.examDate))}`:"Exam day — you've got this!"} <button class="pill" style="border:0;cursor:pointer" data-go="plan">change</button></p>`}
+ <h1>${nm()?`${esc(nm())}’s arborist exam study buddy`:"Your arborist exam study buddy"}</h1>
  <p class="muted">200 questions · 3.5 hours · 76% to pass. Study in 20-minute blocks: learn it, then prove it.</p>
  <div class="row" style="margin:14px 0"><button class="btn hot" data-next>▶ Next 20-minute block</button><button class="btn alt" data-go="plan">📅 Plan & phone reminders</button></div>
  ${(()=>{const f=planDays().find(([d])=>d===today());return f?`<p class="small"><b>Today's goal:</b> ${esc(f[1])}</p>`:""})()}
@@ -754,7 +778,7 @@ function resultView(){const {n,c,pct}=S.score,pass=pct>=EXAM.pass;
   return `<div class="dom"><span>${esc(d.name)}</span><span class="pct">${k}/${xs.length}</span><div class="meter"><i style="width:${k/xs.length*100}%"></i></div></div>`}).join("");
  const miss=S.list.filter(x=>x.pick!==x.q.a);
  return `<div class="qbox"><div class="card result">${mascot(pass?"cheer":"think")}<p class="muted">${S.final?"Final practice exam result":S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
- ${S.final?`<p class="small muted">Scored on ${n} questions; ${S.list.length-n} were unscored pretest items, as on the real exam.</p>`:""}<p>${c} of ${n} correct · ${pass?"at or above the 76% passing line — woohoo! 🎉":"below the 76% line — let's review the misses together"}</p>${by}
+ ${S.final?`<p class="small muted">Scored on ${n} questions; ${S.list.length-n} were unscored pretest items, as on the real exam.</p>`:""}<p>${c} of ${n} correct · ${esc(pass?hi("at or above the 76% passing line — woohoo, {n}! 🎉","at or above the 76% passing line — woohoo! 🎉"):hi("below the 76% line — let's review the misses together, {n}","below the 76% line — let's review the misses together"))}</p>${by}
  <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="home">Dashboard</button>${S.unit?`<button class="btn alt" data-go="unit" data-u="${S.unit}">Back to unit</button>`:""}</div></div>
  ${miss.length?`<h3 style="margin-top:20px">Review your misses (${miss.length})</h3>${miss.map(x=>`<div class="card" style="margin-bottom:10px"><p><b>${x.q.q}</b></p><p class="small">Your answer: ${x.pick==null?"(blank)":x.q.o[x.pick]}<br><span style="color:var(--good)">Correct: ${x.q.o[x.q.a]}</span></p><p class="small muted">${x.q.ex} <i>${esc(x.q.cite||"")}</i></p></div>`).join("")}`:""}</div>`}
 function tick(){const el=$("#timer");if(!el||!S||S.mode!=="mock")return;const left=Math.max(0,S.end-Date.now()),m=Math.floor(left/6e4),s=Math.floor(left%6e4/1e3);
@@ -770,8 +794,8 @@ function recallView(){const u=U[view.u];if(!R||R.u!==u.id)R={u:u.id,cards:shuffl
 
 /* ===== exam-week plan ===== */
 function planView(){const days=planDays(),dl=daysLeft();
- return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>My study plan</span></div><h1>${dl==null?"Plan your study":dl===0?"It's exam day!":`${dl} day${dl===1?"":"s"} to exam day`}</h1>
- <div class="card" style="background:var(--butter);margin-bottom:16px">${dateForm("exd2","My exam date")}<p class="small muted" style="margin-bottom:0">Your plan, countdown and reminders all follow this date. Change it any time.</p></div>
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>My study plan</span></div><h1>${nm()?esc(nm())+", ":""}${dl==null?"plan your study":dl===0?"It's exam day!":`${dl} day${dl===1?"":"s"} to exam day`}</h1>
+ <div class="card" style="background:var(--butter);margin-bottom:16px">${nameForm("nm2")}${dateForm("exd2","My exam date")}<p class="small muted" style="margin-bottom:0">Your plan, countdown and reminders all follow this date. Change it any time.</p></div>
  <p class="muted">The plan goes in exam-weight order after Tree Biology. Each unit is about 3–4 hours of 20-minute blocks; on a tight day, do the lessons for parts you find hard and take the unit quiz.</p>
  <div class="card" id="reminders" style="margin-bottom:16px;border-color:var(--orange)"><h3>📅 Get reminders on your phone</h3>
  <p class="small">Adds one study session for each plan day plus your exam to your phone's calendar, each with an alert, so your phone reminds you even when this page is closed.</p>
@@ -811,6 +835,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-fli
  if("next" in d){const nb=nextBlock();if(nb.v!=="quiz")go(nb);else if(nb.mode==="unit")startSession("unit",U[nb.u].questions,{unit:nb.u});else startSession("review",shuffle(dueReview()).slice(0,25));return}
  if("read" in d){readAloud();return}
  if("auth" in d){authBox();return}
+ if(d.savename){const v=($("#"+d.savename)?.value||"").trim().slice(0,30);if(!v){toast("Type your name first");return}P.name=v;save();if(SB&&SBU)SB.auth.updateUser({data:{name:v}}).catch(()=>{});toast(`Hi ${v}! 🌰`);render();return}
  if(d.savedate){const v=$("#"+d.savedate)?.value;if(!v){toast("Pick a date first");return}if(v<today()){toast("Pick today or a future date");return}P.examDate=v;save();toast("Exam date saved — plan updated");render();return}
  if("ics" in d){saveICS(t);return}
  if("finish" in d){const u=U[view.u],p=u.parts[view.i],a=P.parts[u.id]=P.parts[u.id]||[];if(!a.includes(p.id)){a.push(p.id);addXP(25,"lesson part")}
