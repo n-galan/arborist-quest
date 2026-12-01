@@ -163,6 +163,40 @@ table.mini th{font-weight:600;color:var(--mute)}
 .trend{position:relative;display:flex;gap:8px;padding-top:10px}.tb{flex:1;display:flex;flex-direction:column;align-items:center;font-size:12px}.tb .bar{height:140px;width:100%;display:flex;align-items:flex-end;justify-content:center}.tb i{width:70%;max-width:46px;border-radius:10px 10px 4px 4px;display:block}.tb span{font-weight:700;margin-top:4px}.tb em{font-style:normal;color:var(--mute);font-size:11px}
 .passline{position:absolute;left:0;right:0;border-top:2px dashed var(--bad);pointer-events:none}.passline span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--bad);background:var(--paper);padding:0 4px}
 .result .dom{text-align:left}
+
+/* ---- phone polish ---- */
+.linkbtn{background:none;border:0;padding:0 6px;min-height:40px;color:var(--moss);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.hud{flex-wrap:nowrap}
+.hud .chip{min-height:36px}
+@media(max-width:600px){
+ .hud{gap:6px;padding:8px 12px;border-radius:0 0 18px 18px}
+ .hud .brand svg{width:30px;height:30px}
+ .hud .chip{padding:4px 8px;font-size:12.5px}
+ .hud .xpbar{width:44px}
+ .hud [data-auth]{min-height:38px}
+}
+@media(max-width:420px){.hud .bname{display:none}.hud .xpbar{display:none}}
+@media(max-width:600px){
+ h1{font-size:30px}h2{font-size:24px}
+ .card{padding:16px;border-radius:20px}
+ .row>.btn{flex:1 1 auto}
+ .hero{padding-top:14px;gap:12px}
+ .dial{max-width:240px}
+ .buddy .mascot{width:72px}
+ .bubble{font-size:15px}
+ .crumbs{margin:10px 0}
+ .qtext{font-size:17.5px}
+ .opt{padding:12px}
+ .stats b{font-size:22px}
+ .unitcard h3{font-size:19px}
+}
+html{scroll-padding-top:84px}
+
+.brand{min-height:44px}
+.dform{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;margin:6px 0}
+.dform label{grid-column:1/-1;margin-bottom:-2px}
+.dform input{width:100%;max-width:none!important;margin:0}
+.dform .btn{min-height:46px}
 </style></head>
 <body><header class="hud" id="hud"></header><main class="wrap" id="main" style="padding-left:max(4vw,14px,env(safe-area-inset-left))"><p style="padding:40px 0">Loading your field guide…</p></main><nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
@@ -3886,7 +3920,7 @@ function authBox(mode){const m=document.createElement("div");m.className="modal"
  <label for="em" class="small">Email</label><input id="em" type="email" required autocomplete="email" ${INP}>
  ${mode==="pw"?`<label for="an" class="small">Your first name <span class="muted">(for new accounts)</span></label><input id="an" type="text" maxlength="30" autocomplete="given-name" value="${esc(P.name||"")}" ${INP}><label for="pw" class="small">Password (6+ characters)</label><input id="pw" type="password" minlength="6" required autocomplete="current-password" ${INP}>
  <div class="row"><button class="btn hot" type="submit" data-act="in">Sign in</button><button class="btn" type="submit" data-act="up">Create account</button></div>
- <p class="small" style="margin:10px 0 0"><button type="button" class="pill" style="border:0;cursor:pointer;min-height:32px" data-forgot>Forgot password?</button></p>`
+ <p class="small" style="margin:10px 0 0"><button type="button" class="linkbtn" data-forgot>Forgot password?</button></p>`
  :`<p class="small muted">We'll email you a one-tap sign-in link. No password needed.</p><div class="row"><button class="btn hot" type="submit" data-act="link">Email me a link</button></div>`}
  <div class="row" style="margin-top:12px"><button type="button" class="btn alt" data-close>Not now</button></div><p class="small" id="msg" role="status"></p></form>`;
  document.body.appendChild(m);const msg=()=>m.querySelector("#msg"),say=t=>{const x=msg();if(x)x.textContent=t};
@@ -3943,8 +3977,8 @@ function planDays(){if(!P.examDate)return[];const out=[],t=today();let L=0;for(l
   out.push([addDays(t,i),S>=10?(first?units[a]:`Keep going: ${units[a]} + spaced review`):b-a>=3?`Units ${a+1}–${b}: skim the lessons you find hard, then take each unit quiz`:units.slice(a,b).join(" + ")])}
  tail.forEach((x,j)=>out.push([addDays(t,S+j),x]));return out}
 const nm=()=>(P.name||"").trim();const hi=(a,b)=>nm()?a.replace("{n}",nm()):b;
-function nameForm(id){return `<div class="row"><label for="${id}" class="small"><b>Your name</b></label><input id="${id}" type="text" maxlength="30" autocomplete="given-name" placeholder="First name" value="${esc(P.name||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);max-width:220px"><button class="btn" data-savename="${id}">Save</button></div>`}
-function dateForm(id,label){return `<div class="row"><label for="${id}" class="small"><b>${label}</b></label><input id="${id}" type="date" min="${today()}" value="${esc(P.examDate||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)"><button class="btn" data-savedate="${id}">Save</button></div>`}
+function nameForm(id){return `<div class="row dform"><label for="${id}" class="small"><b>Your name</b></label><input id="${id}" type="text" maxlength="30" autocomplete="given-name" placeholder="First name" value="${esc(P.name||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);max-width:220px"><button class="btn" data-savename="${id}">Save</button></div>`}
+function dateForm(id,label){return `<div class="row dform"><label for="${id}" class="small"><b>${label}</b></label><input id="${id}" type="date" min="${today()}" value="${esc(P.examDate||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)"><button class="btn" data-savedate="${id}">Save</button></div>`}
 
 /* ===== pixel badge ===== */
 function badge(c){const px=["00111100","01111110","11122111","11211211","11211211","11122111","01111110","00111100"];
@@ -3966,7 +4000,7 @@ function tabbar(){const el=$("#tabbar");if(!el)return;const cur=view.v==="home"?
  const lu=(UNITS.find(u=>!unitComplete(u))||UNITS[0]||{}).id;
  el.innerHTML=[["home","Home",'data-go="home"'],["learn","Learn",lu?`data-go="unit" data-u="${lu}"`:'data-go="home"'],["practice","Practice",'data-go="mockstart"'],["plan","Plan",'data-go="plan"']].map(([k,l,a])=>`<button ${a} class="${cur===k?"on":""}" aria-label="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${TABI[k]}</svg>${l}</button>`).join("")}
 function hud(){tabbar();const r=RANKS[rank()],x=P.xp%200;
- $("#hud").innerHTML=`<button class="brand" data-go="home">${LOGO}<span>Arborist Quest</span></button><span class="sp"></span>
+ $("#hud").innerHTML=`<button class="brand" data-go="home" aria-label="Arborist Quest home">${LOGO}<span class="bname">Arborist Quest</span></button><span class="sp"></span>
  <span class="chip" title="Rank">${badge(r.c)}<span class="hide-sm">${esc(r.n)}</span></span>
  <span class="chip">Lv ${level()} <span class="xpbar" aria-label="XP to next level"><i style="width:${x/2}%"></i></span></span>
  <span class="chip" title="Study streak">🔥 ${P.streak.n}</span>${SB?`<button class="chip" style="border:0;min-height:36px" data-auth>${SBU?"👤 Account":"Sign in"}</button>`:""}`}
@@ -3995,7 +4029,7 @@ function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
  const nbLabel=nb.v==="part"?`${U[nb.u].title}: ${U[nb.u].parts[nb.i].title}`:nb.v==="quiz"&&nb.mode==="unit"?`${U[nb.u].title}: unit quiz`:nb.v==="quiz"?"Spaced review":"Practice mock exam";
  return `<section class="hero"><div>
  <div class="buddy">${mascot(p>=.76?"cheer":"happy")}<div class="bubble">${esc(p===0?hi("Hi {n}! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time.","Hi! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time."):p<.4?hi("Nice start, {n}! Every block adds a ring.","Nice start! Every block adds a ring."):p<.76?hi("You're growing fast, {n} — keep going!","You're growing fast — keep going!"):hi("{n}, you're in the passing zone. So proud of you!","You're in the passing zone. So proud of you!"))}</div></div>
- ${(!nm()||dl==null)?`<div class="card" style="background:var(--butter);margin:8px 0 12px"><h3>${nm()?`Nice to meet you, ${esc(nm())}! 📅`:"Let's get to know each other 🌱"}</h3><p class="small">${nm()?"":"Tell me your name so I can cheer you on. "}${dl==null?"Add your exam date and I'll build your day-by-day plan, countdown and phone reminders.":""}</p>${nm()?"":nameForm("nmx")}${dl==null?dateForm("exd","Exam date"):""}</div>`:`<p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · ${esc(niceDate(P.examDate))}`:"Exam day — you've got this!"} <button class="pill" style="border:0;cursor:pointer" data-go="plan">change</button></p>`}
+ ${(!nm()||dl==null)?`<div class="card" style="background:var(--butter);margin:8px 0 12px"><h3>${nm()?`Nice to meet you, ${esc(nm())}! 📅`:"Let's get to know each other 🌱"}</h3><p class="small">${nm()?"":"Tell me your name so I can cheer you on. "}${dl==null?"Add your exam date and I'll build your day-by-day plan, countdown and phone reminders.":""}</p>${nm()?"":nameForm("nmx")}${dl==null?dateForm("exd","Exam date"):""}</div>`:`<p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · ${esc(niceDate(P.examDate))}`:"Exam day — you've got this!"} <button class="linkbtn" data-go="plan">change</button></p>`}
  <h1>${nm()?`${esc(nm())}’s arborist exam study buddy`:"Your arborist exam study buddy"}</h1>
  <p class="muted">200 questions · 3.5 hours · 76% to pass. Study in 20-minute blocks: learn it, then prove it.</p>
  <div class="row" style="margin:14px 0"><button class="btn hot" data-next>▶ Next 20-minute block</button><button class="btn alt" data-go="plan">📅 Plan & phone reminders</button></div>
@@ -4011,8 +4045,8 @@ function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
   <div class="grid" style="grid-template-columns:1fr">
   <button class="btn alt" data-review ${dueReview().length?"":"disabled"}>Spaced review · ${dueReview().length} due</button>
   <button class="btn alt" data-drill ${ALLQ.some(q=>P.q[q.id]?.seen)?"":"disabled"}>Weak-spot drill · 15 questions</button>
-  <button class="btn" data-go="mockstart">Timed mock exam</button></div>
-  <button class="btn alt" data-go="history">📊 My results${(P.hist||[]).length?` · ${(P.hist||[]).length} saved`:""}</button>
+  <button class="btn" data-go="mockstart">Timed mock exam</button>
+  <button class="btn alt" data-go="history">📊 My results${(P.hist||[]).length?` · ${(P.hist||[]).length} saved`:""}</button></div>
   ${P.mocks.length?`<p class="small muted">Last mock: ${P.mocks[P.mocks.length-1].score}% (${P.mocks[P.mocks.length-1].pass?"pass":"below 76%"})</p>`:""}
  </div></div>
  <h2 style="margin-top:28px">Units</h2>
@@ -4089,7 +4123,7 @@ function finalStart(){const ok=allDone(),done=UNITS.filter(unitComplete).length,
 function mockStart(){const full=ALLQ.length>=EXAM.q&&UNITS.length>=10,n=Math.min(EXAM.q,ALLQ.length),mins=Math.max(5,Math.round(EXAM.mins*n/EXAM.q));
  return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Mock exam</span></div><div class="qbox card">
  <h2>Timed mock exam</h2><p>The real exam: <b>200 multiple-choice questions</b>, <b>3.5 hours</b>, <b>76% to pass</b>, no penalty for guessing. About 20 questions are unscored pretest items you can't spot, so answer everything.</p>
- ${full?`<p>A full-length practice mock built to the exam's domain weights. For the complete rehearsal with unscored pretest items, take the <button class="btn alt" style="min-height:34px;padding:2px 10px" data-go="final">final exam</button>.</p>`:`<p class="callout"><span class="lab">Practice mock</span>The question bank currently covers ${UNITS.length} of 10 units (${ALLQ.length} questions). This mock uses ${n} questions weighted by domain, with time scaled to the real pace (~63 seconds a question). The full 200-question final exam unlocks at the end of the course.</p>`}
+ ${full?`<p>A full-length practice mock built to the exam's domain weights. For the complete rehearsal with unscored pretest items, take the <button class="linkbtn" data-go="final">final exam</button>.</p>`:`<p class="callout"><span class="lab">Practice mock</span>The question bank currently covers ${UNITS.length} of 10 units (${ALLQ.length} questions). This mock uses ${n} questions weighted by domain, with time scaled to the real pace (~63 seconds a question). The full 200-question final exam unlocks at the end of the course.</p>`}
  <div class="row"><button class="btn hot" data-mockgo="${n}" data-mins="${mins}" data-full="${full?1:0}">Start · ${n} questions · ${mins} min</button><button class="btn alt" data-go="home">Not yet</button></div></div>`}
 function quizView(){if(!S)return home();const it=S.list[S.i],q=it.q,mock=S.mode==="mock",ans=it.pick!=null;
  if(S.finished)return resultView();
@@ -4121,8 +4155,8 @@ function resultView(){const {n,c,pct}=S.score,pass=pct>=EXAM.pass;
   return `<div class="dom"><span>${esc(d.name)}</span><span class="pct">${k}/${xs.length}</span><div class="meter"><i style="width:${k/xs.length*100}%"></i></div></div>`}).join("");
  const miss=S.list.filter(x=>x.pick!==x.q.a);
  return `<div class="qbox"><div class="card result">${mascot(pass?"cheer":"think")}<p class="muted">${S.final?"Final practice exam result":S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
- ${S.final?`<p class="small muted">Scored on ${n} questions; ${S.list.length-n} were unscored pretest items, as on the real exam.</p>`:""}<p class="small muted">⏱ ${fmtDur((Date.now()-S.start)/1000)} · saved to <button class="pill" style="border:0;cursor:pointer" data-go="history">My results</button></p><p>${c} of ${n} correct · ${esc(pass?hi("at or above the 76% passing line — woohoo, {n}! 🎉","at or above the 76% passing line — woohoo! 🎉"):hi("below the 76% line — let's review the misses together, {n}","below the 76% line — let's review the misses together"))}</p>${by}
- <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="home">Dashboard</button>${S.unit?`<button class="btn alt" data-go="unit" data-u="${S.unit}">Back to unit</button>`:""}</div></div>
+ ${S.final?`<p class="small muted">Scored on ${n} questions; ${S.list.length-n} were unscored pretest items, as on the real exam.</p>`:""}<p class="small muted">⏱ ${fmtDur((Date.now()-S.start)/1000)} · saved to My results</p><p>${c} of ${n} correct · ${esc(pass?hi("at or above the 76% passing line — woohoo, {n}! 🎉","at or above the 76% passing line — woohoo! 🎉"):hi("below the 76% line — let's review the misses together, {n}","below the 76% line — let's review the misses together"))}</p>${by}
+ <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="home">Dashboard</button><button class="btn alt" data-go="history">📊 My results</button>${S.unit?`<button class="btn alt" data-go="unit" data-u="${S.unit}">Back to unit</button>`:""}</div></div>
  ${miss.length?`<h3 style="margin-top:20px">Review your misses (${miss.length})</h3>${miss.map(x=>`<div class="card" style="margin-bottom:10px"><p><b>${x.q.q}</b></p><p class="small">Your answer: ${x.pick==null?"(blank)":x.q.o[x.pick]}<br><span style="color:var(--good)">Correct: ${x.q.o[x.q.a]}</span></p><p class="small muted">${x.q.ex} <i>${esc(x.q.cite||"")}</i></p></div>`).join("")}`:""}</div>`}
 function tick(){const el=$("#timer");if(!el||!S||S.mode!=="mock")return;const left=Math.max(0,S.end-Date.now()),m=Math.floor(left/6e4),s=Math.floor(left%6e4/1e3);
  el.textContent=`⏱ ${m}:${String(s).padStart(2,"0")}`;el.classList.toggle("low",left<5*6e4);if(left<=0)finish()}
