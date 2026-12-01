@@ -197,6 +197,12 @@ html{scroll-padding-top:84px}
 .dform label{grid-column:1/-1;margin-bottom:-2px}
 .dform input{width:100%;max-width:none!important;margin:0}
 .dform .btn{min-height:46px}
+.nudge{display:flex;gap:12px;align-items:flex-start;background:var(--peach);border:1.5px solid color-mix(in srgb,var(--orange) 45%,transparent);border-radius:22px;padding:14px 16px;margin:14px 0 6px;box-shadow:var(--shadow)}
+.nudge .mascot{width:64px;animation:none;flex:none}
+.nudge b{font:600 18px Fredoka,Nunito,system-ui,sans-serif;display:block}
+.nudge p{margin:4px 0 10px}
+@media(max-width:420px){.nudge .mascot{width:52px}.nudge .row>.btn{flex:1 1 100%}}
+.qbox .nudge{margin-top:12px}
 </style></head>
 <body><header class="hud" id="hud"></header><main class="wrap" id="main" style="padding-left:max(4vw,14px,env(safe-area-inset-left))"><p style="padding:40px 0">Loading your field guide…</p></main><nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
@@ -3891,7 +3897,7 @@ function mergeP(a,b){if(!b||typeof b!=="object")return a;if(!a||typeof a!=="obje
  o.parts={};new Set([...Object.keys(a.parts||{}),...Object.keys(b.parts||{})]).forEach(u=>{o.parts[u]=[...new Set([...(a.parts?.[u]||[]),...(b.parts?.[u]||[])])]});
  o.quiz={};new Set([...Object.keys(a.quiz||{}),...Object.keys(b.quiz||{})]).forEach(u=>{const x=a.quiz?.[u],y=b.quiz?.[u];o.quiz[u]=x&&y?{best:Math.max(x.best||0,y.best||0),last:x.last??y.last}:(x||y)});
  o.q={};new Set([...Object.keys(a.q||{}),...Object.keys(b.q||{})]).forEach(k=>{const x=a.q?.[k],y=b.q?.[k];o.q[k]=!x?y:!y?x:((x.seen||0)>=(y.seen||0)?x:y)});
- const sa=a.streak||{},sb=b.streak||{};o.streak=(sa.last||"")>(sb.last||"")?sa:(sb.last||"")>(sa.last||"")?sb:((sa.n||0)>=(sb.n||0)?sa:sb);
+ const sa=a.streak||{},sb=b.streak||{};o.streak=(sa.last||"")>(sb.last||"")?sa:(sb.last||"")>(sa.last||"")?sb:((sa.n||0)>=(sb.n||0)?sa:sb);o.streak={n:o.streak.n||0,last:o.streak.last||""};
  const seen=new Set();o.mocks=[...(b.mocks||[]),...(a.mocks||[])].filter(m=>{const k=[m.date,m.n,m.score,m.final?1:0].join("|");if(seen.has(k))return false;seen.add(k);return true});
  o.done=[...new Set([...(a.done||[]),...(b.done||[])])];
  const hs=new Map();[...(b.hist||[]),...(a.hist||[])].forEach(h=>{if(h&&h.id)hs.set(h.id,h)});o.hist=[...hs.values()].sort((x,y)=>x.t-y.t).slice(-80);
@@ -4025,9 +4031,13 @@ function ringDial(p){const R=[140,118,96,74,52],n=R.length;let s="";
 function nextBlock(){for(const u of UNITS){const d=P.parts[u.id]||[];const i=u.parts.findIndex(p=>!d.includes(p.id));if(i>=0)return{v:"part",u:u.id,i};if(!P.quiz[u.id])return{v:"quiz",mode:"unit",u:u.id}}
  return dueReview().length?{v:"quiz",mode:"review"}:{v:"mockstart"}}
 function dueReview(){const d=today();return ALLQ.filter(q=>{const r=P.q[q.id];return r&&r.w>0&&(r.due||"")<=d})}
+/* Reminder for people studying without an account (only when sign-in is available on this site). */
+let nudgeHidden=false;try{nudgeHidden=sessionStorage.getItem("arbq.nudge")==="1"}catch(e){}
+function saveNudge(where){if(!SB||SBU||(where!=="result"&&nudgeHidden))return"";const has=(P.xp||0)>0;
+ return `<div class="nudge" role="status">${mascot("think")}<div><b>${has?"Your progress is only saved on this device":"Save your progress"}</b><p class="small">${has?"If you clear your browser, switch phones or use another device, it's gone. Create a free account to keep it safe and pick up anywhere.":"Make a free account so your lessons, scores and test history follow you to any phone or computer."}</p><div class="row"><button class="btn hot" data-auth>Create free account</button>${where==="result"?"":`<button class="btn alt" data-nudgeoff>Later</button>`}</div></div></div>`}
 function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
  const nbLabel=nb.v==="part"?`${U[nb.u].title}: ${U[nb.u].parts[nb.i].title}`:nb.v==="quiz"&&nb.mode==="unit"?`${U[nb.u].title}: unit quiz`:nb.v==="quiz"?"Spaced review":"Practice mock exam";
- return `<section class="hero"><div>
+ return `${saveNudge("home")}<section class="hero"><div>
  <div class="buddy">${mascot(p>=.76?"cheer":"happy")}<div class="bubble">${esc(p===0?hi("Hi {n}! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time.","Hi! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time."):p<.4?hi("Nice start, {n}! Every block adds a ring.","Nice start! Every block adds a ring."):p<.76?hi("You're growing fast, {n} — keep going!","You're growing fast — keep going!"):hi("{n}, you're in the passing zone. So proud of you!","You're in the passing zone. So proud of you!"))}</div></div>
  ${(!nm()||dl==null)?`<div class="card" style="background:var(--butter);margin:8px 0 12px"><h3>${nm()?`Nice to meet you, ${esc(nm())}! 📅`:"Let's get to know each other 🌱"}</h3><p class="small">${nm()?"":"Tell me your name so I can cheer you on. "}${dl==null?"Add your exam date and I'll build your day-by-day plan, countdown and phone reminders.":""}</p>${nm()?"":nameForm("nmx")}${dl==null?dateForm("exd","Exam date"):""}</div>`:`<p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · ${esc(niceDate(P.examDate))}`:"Exam day — you've got this!"} <button class="linkbtn" data-go="plan">change</button></p>`}
  <h1>${nm()?`${esc(nm())}’s arborist exam study buddy`:"Your arborist exam study buddy"}</h1>
@@ -4154,7 +4164,7 @@ function resultView(){const {n,c,pct}=S.score,pass=pct>=EXAM.pass;
  const by=DOMAINS.map(d=>{const xs=S.list.filter(x=>x.q.domain===d.id);if(!xs.length)return"";const k=xs.filter(x=>x.pick===x.q.a).length;
   return `<div class="dom"><span>${esc(d.name)}</span><span class="pct">${k}/${xs.length}</span><div class="meter"><i style="width:${k/xs.length*100}%"></i></div></div>`}).join("");
  const miss=S.list.filter(x=>x.pick!==x.q.a);
- return `<div class="qbox"><div class="card result">${mascot(pass?"cheer":"think")}<p class="muted">${S.final?"Final practice exam result":S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
+ return `<div class="qbox">${saveNudge("result")}<div class="card result">${mascot(pass?"cheer":"think")}<p class="muted">${S.final?"Final practice exam result":S.mode==="mock"?"Mock exam result":"Session complete"}</p><div class="big" style="color:${pass?"var(--good)":"var(--bad)"}">${pct}%</div>
  ${S.final?`<p class="small muted">Scored on ${n} questions; ${S.list.length-n} were unscored pretest items, as on the real exam.</p>`:""}<p class="small muted">⏱ ${fmtDur((Date.now()-S.start)/1000)} · saved to My results</p><p>${c} of ${n} correct · ${esc(pass?hi("at or above the 76% passing line — woohoo, {n}! 🎉","at or above the 76% passing line — woohoo! 🎉"):hi("below the 76% line — let's review the misses together, {n}","below the 76% line — let's review the misses together"))}</p>${by}
  <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="home">Dashboard</button><button class="btn alt" data-go="history">📊 My results</button>${S.unit?`<button class="btn alt" data-go="unit" data-u="${S.unit}">Back to unit</button>`:""}</div></div>
  ${miss.length?`<h3 style="margin-top:20px">Review your misses (${miss.length})</h3>${miss.map(x=>`<div class="card" style="margin-bottom:10px"><p><b>${x.q.q}</b></p><p class="small">Your answer: ${x.pick==null?"(blank)":x.q.o[x.pick]}<br><span style="color:var(--good)">Correct: ${x.q.o[x.q.a]}</span></p><p class="small muted">${x.q.ex} <i>${esc(x.q.cite||"")}</i></p></div>`).join("")}`:""}</div>`}
@@ -4233,10 +4243,11 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-fli
  if("next" in d){const nb=nextBlock();if(nb.v!=="quiz")go(nb);else if(nb.mode==="unit")startSession("unit",U[nb.u].questions,{unit:nb.u});else startSession("review",shuffle(dueReview()).slice(0,25));return}
  if("read" in d){readAloud();return}
  if("auth" in d){authBox();return}
+ if("nudgeoff" in d){nudgeHidden=true;try{sessionStorage.setItem("arbq.nudge","1")}catch(e){}render();return}
  if(d.savename){const v=($("#"+d.savename)?.value||"").trim().slice(0,30);if(!v){toast("Type your name first");return}P.name=v;save();if(SB&&SBU)SB.auth.updateUser({data:{name:v}}).catch(()=>{});toast(`Hi ${v}! 🌰`);render();return}
  if(d.savedate){const v=$("#"+d.savedate)?.value;if(!v){toast("Pick a date first");return}if(v<today()){toast("Pick today or a future date");return}P.examDate=v;save();toast("Exam date saved — plan updated");render();return}
  if("ics" in d){saveICS(t);return}
- if("finish" in d){const u=U[view.u],p=u.parts[view.i],a=P.parts[u.id]=P.parts[u.id]||[];if(!a.includes(p.id)){a.push(p.id);addXP(25,"lesson part")}
+ if("finish" in d){const u=U[view.u],p=u.parts[view.i],a=P.parts[u.id]=P.parts[u.id]||[];if(!a.includes(p.id)){a.push(p.id);addXP(25,"lesson part");if(SB&&!SBU&&a.length===1&&Object.values(P.parts).flat().length===1)setTimeout(()=>toast("Tip: create a free account to save your progress 🌰"),2400)}
   if(view.i<u.parts.length-1)go({v:"part",u:u.id,i:view.i+1});else go({v:"unit",u:u.id});return}
  if(d.quiz){startSession("unit",U[d.quiz].questions,{unit:d.quiz});return}
  if(d.hf){view.f=d.hf;render();return}
