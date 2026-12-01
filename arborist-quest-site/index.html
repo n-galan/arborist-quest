@@ -488,7 +488,7 @@ notes:"<p><b>Exam outline:</b> ISA Certified Arborist, Job Task Analysis 2022 �
 
 <script>{
 /* ===== Arborist Quest engine ===== */
-const EXAM={date:"2026-12-09",q:200,scored:180,mins:210,pass:76};
+const EXAM={q:200,scored:180,mins:210,pass:76};
 const DOMAINS=[
  {id:"bio",name:"Tree Biology",w:11,unit:1},
  {id:"prune",name:"Pruning",w:14,unit:2},
@@ -513,20 +513,33 @@ const ALLQ=[];UNITS.forEach(u=>u.questions.forEach(q=>{q.unit=u.id;q.domain=u.do
 const QBY=Object.fromEntries(ALLQ.map(q=>[q.id,q]));
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const today=()=>new Date().toISOString().slice(0,10);
+const dayStr=(off=0)=>{const d=new Date(Date.now()+off*864e5);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};const today=()=>dayStr(0);
+const addDays=(iso,n)=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const niceDate=iso=>new Date(iso+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ===== progress store: db per-user doc, localStorage backup ===== */
 const LS="arbquest.v1";
-let P={xp:0,parts:{},quiz:{},q:{},streak:{n:0,last:""},mocks:[],done:[]};
-try{const s=localStorage.getItem(LS);if(s)P=Object.assign(P,JSON.parse(s))}catch(e){}
+let P={v:1,xp:0,parts:{},quiz:{},q:{},streak:{n:0,last:""},mocks:[],done:[]};
+/* Merge two saved progress objects (this device + account) so nothing is ever lost:
+   union of finished parts, best quiz scores, the most-practised record per question, all mock attempts. */
+function mergeP(a,b){if(!b||typeof b!=="object")return a;if(!a||typeof a!=="object")return b;const o=Object.assign({},b,a);
+ o.v=1;o.xp=Math.max(a.xp||0,b.xp||0);
+ o.parts={};new Set([...Object.keys(a.parts||{}),...Object.keys(b.parts||{})]).forEach(u=>{o.parts[u]=[...new Set([...(a.parts?.[u]||[]),...(b.parts?.[u]||[])])]});
+ o.quiz={};new Set([...Object.keys(a.quiz||{}),...Object.keys(b.quiz||{})]).forEach(u=>{const x=a.quiz?.[u],y=b.quiz?.[u];o.quiz[u]=x&&y?{best:Math.max(x.best||0,y.best||0),last:x.last??y.last}:(x||y)});
+ o.q={};new Set([...Object.keys(a.q||{}),...Object.keys(b.q||{})]).forEach(k=>{const x=a.q?.[k],y=b.q?.[k];o.q[k]=!x?y:!y?x:((x.seen||0)>=(y.seen||0)?x:y)});
+ const sa=a.streak||{},sb=b.streak||{};o.streak=(sa.last||"")>(sb.last||"")?sa:(sb.last||"")>(sa.last||"")?sb:((sa.n||0)>=(sb.n||0)?sa:sb);
+ const seen=new Set();o.mocks=[...(b.mocks||[]),...(a.mocks||[])].filter(m=>{const k=[m.date,m.n,m.score,m.final?1:0].join("|");if(seen.has(k))return false;seen.add(k);return true});
+ o.done=[...new Set([...(a.done||[]),...(b.done||[])])];
+ ["examDate","examTime","remTime","lastFinal"].forEach(k=>{o[k]=a[k]??b[k]});return o}
+try{const s=localStorage.getItem(LS);if(s)P=mergeP(JSON.parse(s),P)}catch(e){}
 let dbDoc=null,saving=false,pending=false;
 /* website login: Supabase (email sign-in link), when site/config.js provides keys */
 let SB=null,SBU=null,sbTimer=null;
 const CFG=window.ARB_CFG||{};
 function sbSave(){if(!SB||!SBU)return;clearTimeout(sbTimer);sbTimer=setTimeout(()=>{SB.from("progress").upsert({user_id:SBU.id,data:P,updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.warn(r.error.message)})},1200)}
 async function sbLoad(){const {data,error}=await SB.from("progress").select("data").eq("user_id",SBU.id).maybeSingle();
- if(!error&&data&&data.data&&(data.data.xp||0)>=(P.xp||0)){P=Object.assign(P,data.data);try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}}else sbSave();render()}
+ if(error){console.warn(error.message);render();return}P=mergeP(P,data&&data.data);try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}sbSave();render()}
 if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase){try{SB=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
  SB.auth.getSession().then(({data})=>{SBU=data.session?.user||null;if(SBU)sbLoad();else hud()});
  SB.auth.onAuthStateChange((ev,ses)=>{const was=SBU;SBU=ses?.user||null;if(SBU&&!was){sbLoad();toast("Signed in — progress will sync")}else hud()})}catch(e){SB=null}}
@@ -544,11 +557,11 @@ function authBox(){const m=document.createElement("div");m.className="modal";m.i
  const id=await user.id();if(!id)return;dbDoc=db.doc("data/users/"+id+"/progress");
  const t=setTimeout(()=>{},10000);const snap=await dbDoc.get().catch(()=>null);clearTimeout(t);
  const remote=snap&&(snap.data?snap.data():snap);
- if(remote&&(remote.xp||0)>=(P.xp||0)){P=Object.assign(P,remote);render()}else save();
+ P=mergeP(P,remote);save();render();
  }catch(e){}})();
 
 function touchStreak(){const d=today();if(P.streak.last===d)return;
- const y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+ const y=dayStr(-1);
  P.streak.n=P.streak.last===y?P.streak.n+1:1;P.streak.last=d}
 function addXP(n,msg){P.xp+=n;touchStreak();save();if(msg)toast(`+${n} XP · ${msg}`);hud()}
 function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
@@ -563,7 +576,16 @@ const overall=()=>DOMAINS.reduce((s,d)=>s+d.w*domainReady(d),0);
 function rank(){const n=UNITS.filter(unitComplete).length;if(P.mocks.some(m=>m.full&&m.pass&&m.final))return RANKS.length-1;
  let r=0;RANKS.forEach((k,i)=>{if(i<RANKS.length-1&&n>=k.u)r=i});return r}
 const level=()=>Math.floor(P.xp/200)+1;
-function daysLeft(){return Math.max(0,Math.ceil((new Date(EXAM.date+"T08:00:00")-new Date())/864e5))}
+function daysLeft(){if(!P.examDate)return null;return Math.max(0,Math.round((new Date(P.examDate+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5))}
+/* Study plan built from the learner's own exam date: units in exam-weight order, then a final exam day and a light review day. */
+function planDays(){if(!P.examDate)return[];const out=[],t=today();let L=0;for(let d=t;d<P.examDate;d=addDays(d,1))L++;if(L<=0)return[];
+ const units=PLANNED.map(([n,tt])=>`Unit ${n} ${tt}`),tail=[];if(L>=2)tail.unshift("Weak-spot drills + spaced review. Light day, early night.");if(L>=3)tail.unshift("Final practice exam: 200 questions, timed. Review every miss.");
+ const S=L-tail.length;
+ if(S<=0)return [[t,"Cram day: practice mock + weak-spot drills on the heaviest domains (Safe Work, Pruning)"]];
+ for(let i=0;i<S;i++){const a=Math.floor(i*10/S),b=Math.max(a+1,Math.floor((i+1)*10/S));const first=i===0||Math.floor((i-1)*10/S)!==a;
+  out.push([addDays(t,i),S>=10?(first?units[a]:`Keep going: ${units[a]} + spaced review`):b-a>=3?`Units ${a+1}–${b}: skim the lessons you find hard, then take each unit quiz`:units.slice(a,b).join(" + ")])}
+ tail.forEach((x,j)=>out.push([addDays(t,S+j),x]));return out}
+function dateForm(id,label){return `<div class="row"><label for="${id}" class="small"><b>${label}</b></label><input id="${id}" type="date" min="${today()}" value="${esc(P.examDate||"")}" style="font:16px Nunito,system-ui,sans-serif;min-height:46px;padding:6px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink)"><button class="btn" data-savedate="${id}">Save</button></div>`}
 
 /* ===== pixel badge ===== */
 function badge(c){const px=["00111100","01111110","11122111","11211211","11211211","11122111","01111110","00111100"];
@@ -613,11 +635,11 @@ function home(){const p=overall()/100,rk=rank(),nb=nextBlock(),dl=daysLeft();
  const nbLabel=nb.v==="part"?`${U[nb.u].title}: ${U[nb.u].parts[nb.i].title}`:nb.v==="quiz"&&nb.mode==="unit"?`${U[nb.u].title}: unit quiz`:nb.v==="quiz"?"Spaced review":"Practice mock exam";
  return `<section class="hero"><div>
  <div class="buddy">${mascot(p>=.76?"cheer":"happy")}<div class="bubble">${p===0?"Hi! I'm Acorn 🌰 Let's grow some knowledge, one ring at a time.":p<.4?"Nice start! Every block adds a ring.":p<.76?"You're growing fast — keep going!":"You're in the passing zone. So proud of you!"}</div></div>
- <p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · Dec 9`:"Exam day — you've got this"}</p>
+ ${dl==null?`<div class="card" style="background:var(--butter);margin:8px 0 12px"><h3>When is your exam? 📅</h3><p class="small">Add your exam date and I'll build your day-by-day plan, countdown and phone reminders.</p>${dateForm("exd","Exam date")}</div>`:`<p class="count">${dl>0?`${dl} day${dl===1?"":"s"} until exam day · ${esc(niceDate(P.examDate))}`:"Exam day — you've got this!"} <button class="pill" style="border:0;cursor:pointer" data-go="plan">change</button></p>`}
  <h1>Your arborist exam study buddy</h1>
  <p class="muted">200 questions · 3.5 hours · 76% to pass. Study in 20-minute blocks: learn it, then prove it.</p>
  <div class="row" style="margin:14px 0"><button class="btn hot" data-next>▶ Next 20-minute block</button><button class="btn alt" data-go="plan">📅 Plan & phone reminders</button></div>
- ${(()=>{const f=PLAN_DAYS.find(([d])=>d===today());return f?`<p class="small"><b>Today's goal:</b> ${esc(f[1])}</p>`:""})()}
+ ${(()=>{const f=planDays().find(([d])=>d===today());return f?`<p class="small"><b>Today's goal:</b> ${esc(f[1])}</p>`:""})()}
  <p class="small muted">Up next: ${esc(nbLabel)}</p>
  <div class="ladder" aria-label="Rank ladder">${RANKS.map((r,i)=>`<span class="${i<=rk?"on":""}">${esc(r.n)}</span>`).join("")}</div>
  </div><div class="dial">${ringDial(p)}<div class="c"><b>${Math.round(p*100)}%</b><span class="muted small">ready, weighted<br>by the exam outline</span></div></div></section>
@@ -721,7 +743,7 @@ function quizView(){if(!S)return home();const it=S.list[S.i],q=it.q,mock=S.mode=
  ${mock?`<div class="dots">${S.list.map((x,k)=>`<button class="${x.pick!=null?"ans":""} ${x.flag?"flag":""} ${k===S.i?"cur":""}" data-jump="${k}">${k+1}</button>`).join("")}</div><button class="btn alt" data-submit>Submit exam</button>`:""}</div>`}
 function record(q,ok){const r=P.q[q.id]||{seen:0,c:0,w:0,box:0,due:""};r.seen++;r.last=ok?1:0;
  if(ok){r.c++;r.box=Math.min(4,r.box+1)}else{r.w++;r.box=0}
- r.due=new Date(Date.now()+[0,1,2,4,7][r.box]*864e5).toISOString().slice(0,10);P.q[q.id]=r}
+ r.due=dayStr([0,1,2,4,7][r.box]);P.q[q.id]=r}
 function finish(){clearInterval(timerId);const sc=S.pre?S.list.filter(x=>!S.pre.has(x.q.id)):S.list;const n=sc.length,c=sc.filter(x=>x.pick===x.q.a).length,pct=Math.round(c/n*100);
  if(S.mode==="mock"){S.list.forEach(x=>record(x.q,x.pick===x.q.a));const pass=pct>=EXAM.pass;P.mocks.push({date:today(),n,score:pct,pass,full:!!S.full,final:!!S.final});addXP(pass?150:60,"mock exam")}
  if(S.mode==="unit"){const prev=P.quiz[S.unit]?.best||0;P.quiz[S.unit]={best:Math.max(prev,pct),last:pct};addXP(40+Math.round(pct/5),"unit quiz")}
@@ -747,18 +769,18 @@ function recallView(){const u=U[view.u];if(!R||R.u!==u.id)R={u:u.id,cards:shuffl
  <div class="row" style="justify-content:center"><button class="btn alt" data-rc="-1">← Prev</button><button class="btn" data-rc="1">Next →</button><button class="btn hot" data-sprint="${u.id}">Recall sprint · 20 Qs</button></div>`}
 
 /* ===== exam-week plan ===== */
-const PLAN_DAYS=[["2026-12-01","Unit 1 Tree Biology"],["2026-12-02","Unit 2 Pruning + start Unit 3 Safe Work"],["2026-12-03","Finish Unit 3 + Unit 4 Tree Risk"],["2026-12-04","Unit 5 Diagnosis & Treatment + Unit 6 Construction"],["2026-12-05","Unit 7 Installation + Unit 8 Tree ID & Selection"],["2026-12-06","Unit 9 Soil + Unit 10 Urban Forestry"],["2026-12-07","Full 200-question timed mock exam"],["2026-12-08","Weak-spot drills + spaced review, early night"]];
-function planView(){const days=[["Mon Nov 30 – Tue Dec 1","Unit 1 Tree Biology (foundation for everything else)"],["Wed Dec 2","Unit 2 Pruning (14%) + Unit 3 Safe Work (15%) — the two heaviest domains"],["Thu Dec 3","Unit 3 finish + Unit 4 Tree Risk (11%)"],["Fri Dec 4","Unit 5 Diagnosis & Treatment + Unit 6 Trees & Construction"],["Sat Dec 5","Unit 7 Installation + Unit 8 Tree ID & Selection"],["Sun Dec 6","Unit 9 Soil + Unit 10 Urban Forestry"],["Mon Dec 7","Full 200-question timed mock. Review every miss."],["Tue Dec 8","Weak-spot drills + spaced review only. Light day, early night."],["Wed Dec 9","Exam day. Eat, arrive early, answer every question — no penalty for guessing."]];
- return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>Exam-week plan</span></div><h1>Nine days to exam day</h1>
- <p class="muted">The plan front-loads the heaviest domains. Each unit is about 3–4 hours of 20-minute blocks; on a tight day, do the lessons for parts you find hard and take the unit quiz.</p>
+function planView(){const days=planDays(),dl=daysLeft();
+ return `<div class="crumbs"><button data-go="home">Dashboard</button><span>›</span><span>My study plan</span></div><h1>${dl==null?"Plan your study":dl===0?"It's exam day!":`${dl} day${dl===1?"":"s"} to exam day`}</h1>
+ <div class="card" style="background:var(--butter);margin-bottom:16px">${dateForm("exd2","My exam date")}<p class="small muted" style="margin-bottom:0">Your plan, countdown and reminders all follow this date. Change it any time.</p></div>
+ <p class="muted">The plan goes in exam-weight order after Tree Biology. Each unit is about 3–4 hours of 20-minute blocks; on a tight day, do the lessons for parts you find hard and take the unit quiz.</p>
  <div class="card" id="reminders" style="margin-bottom:16px;border-color:var(--orange)"><h3>📅 Get reminders on your phone</h3>
- <p class="small">Adds one study session a day (Dec 1–8) plus exam day to your phone's calendar, each with an alert, so your phone reminds you even when this page is closed.</p>
- <div class="row"><label for="remt" class="small">Study time each day</label><input id="remt" type="time" value="${esc(P.remTime||"19:00")}" style="font:16px Inter;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
- <label for="exmt" class="small">Exam start time</label><input id="exmt" type="time" value="${esc(P.examTime||"08:00")}" style="font:16px Inter;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></div>
+ <p class="small">Adds one study session for each plan day plus your exam to your phone's calendar, each with an alert, so your phone reminds you even when this page is closed.</p>
+ <div class="row"><label for="remt" class="small">Study time each day</label><input id="remt" type="time" value="${esc(P.remTime||"19:00")}" style="font:16px Nunito,system-ui,sans-serif;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)">
+ <label for="exmt" class="small">Exam start time</label><input id="exmt" type="time" value="${esc(P.examTime||"08:00")}" style="font:16px Nunito,system-ui,sans-serif;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"></div>
  <div class="row" style="margin-top:10px"><button class="btn hot" data-ics>Add all to my calendar (.ics)</button></div>
  <details style="margin-top:10px"><summary class="small">Use Google Calendar instead (one tap per day)</summary><div id="gcal" class="small"></div></details>
  <p class="small muted">iPhone: tap the file, then "Add All". Android: open the file with Google Calendar.</p></div>
- <div class="card"><table class="mini stack"><thead><tr><th>Day</th><th>Focus</th></tr></thead><tbody>${days.map(([d,f])=>`<tr><td><b>${d}</b></td><td>${f}</td></tr>`).join("")}</tbody></table></div>
+ ${days.length?`<div class="card"><table class="mini stack"><thead><tr><th>Day</th><th>Focus</th></tr></thead><tbody>${days.map(([d,f])=>`<tr><td><b>${esc(niceDate(d))}</b></td><td>${esc(f)}</td></tr>`).join("")}<tr><td><b>${esc(niceDate(P.examDate))}</b></td><td>Exam day. Eat, arrive early, answer every question — no penalty for guessing.</td></tr></tbody></table></div>`:`<p class="muted">${P.examDate?"Your exam is today — no plan needed. Breathe, you've got this.":"Add your exam date above to see your day-by-day plan."}</p>`}
  <h3 style="margin-top:22px">Exam facts</h3><table class="mini"><tbody>
  <tr><td>Questions</td><td>200 multiple choice (about 20 unscored pretest items)</td></tr><tr><td>Time</td><td>3.5 hours (210 minutes)</td></tr><tr><td>Passing score</td><td>76%</td></tr><tr><td>Outline</td><td>Job Task Analysis 2022, 10 domains</td></tr></tbody></table>
  <table class="mini"><thead><tr><th>Domain</th><th style="text-align:right">Weight</th></tr></thead><tbody>${DOMAINS.slice().sort((a,b)=>b.w-a.w).map(d=>`<tr><td>${esc(d.name)}</td><td style="text-align:right">${d.w}%</td></tr>`).join("")}</tbody></table>`}
@@ -770,15 +792,15 @@ const APPURL=()=>{try{return location.href.split("#")[0]}catch(e){return""}};
 function stamp(d,t){return d.replace(/-/g,"")+"T"+t.replace(":","")+"00"}
 function addMin(t,m){let [h,mm]=t.split(":").map(Number);mm+=m;h+=Math.floor(mm/60);mm%=60;return String(h%24).padStart(2,"0")+":"+String(mm).padStart(2,"0")}
 function events(){const st=P.remTime||"19:00",ex=P.examTime||"08:00";
- return PLAN_DAYS.map(([d,f])=>({d,t:st,end:addMin(st,60),title:"Arborist Quest: "+f,desc:"Study 3 blocks of 20 minutes in Arborist Quest. "+APPURL(),alarms:[0,15]}))
- .concat([{d:"2026-12-09",t:ex,end:addMin(ex,210),title:"ISA Certified Arborist exam",desc:"Bring your ID. 200 questions, 3.5 hours, 76% to pass. Answer every question.",alarms:[90,720]}])}
+ if(!P.examDate)return[];return planDays().map(([d,f])=>({d,t:st,end:addMin(st,60),title:"Arborist Quest: "+f,desc:"Study 3 blocks of 20 minutes in Arborist Quest. "+APPURL(),alarms:[0,15]}))
+ .concat([{d:P.examDate,t:ex,end:addMin(ex,210),title:"ISA Certified Arborist exam",desc:"Bring your ID. 200 questions, 3.5 hours, 76% to pass. Answer every question.",alarms:[90,720]}])}
 function buildICS(){const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Arborist Quest//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];const now=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
  events().forEach((e,i)=>{L.push("BEGIN:VEVENT","UID:arbquest-"+e.d+"-"+i+"@arboristquest","DTSTAMP:"+now,"DTSTART:"+stamp(e.d,e.t),"DTEND:"+stamp(e.d,e.end),"SUMMARY:"+e.title.replace(/[,;]/g,"\\$&"),"DESCRIPTION:"+e.desc.replace(/[,;]/g,"\\$&"));
   e.alarms.forEach(m=>L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+e.title.replace(/[,;]/g,"\\$&"),"TRIGGER:-PT"+m+"M","END:VALARM"));L.push("END:VEVENT")});
  L.push("END:VCALENDAR");return L.join("\r\n")}
 function gcalLinks(){const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"America/New_York";
  return events().map(e=>`<p><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.title)}&dates=${stamp(e.d,e.t)}/${stamp(e.d,e.end)}&ctz=${encodeURIComponent(tz)}&details=${encodeURIComponent(e.desc)}" target="_blank" rel="noopener">${esc(e.d.slice(5).replace("-","/"))} · ${esc(e.title)}</a></p>`).join("")}
-async function saveICS(btn){P.remTime=$("#remt")?.value||P.remTime;P.examTime=$("#exmt")?.value||P.examTime;save();
+async function saveICS(btn){if(!P.examDate){toast("Add your exam date first");return}P.remTime=$("#remt")?.value||P.remTime;P.examTime=$("#exmt")?.value||P.examTime;save();
  if(!dl&&!window.claude){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buildICS()],{type:"text/calendar"}));a.download="arborist-quest-reminders.ics";document.body.appendChild(a);a.click();a.remove();toast("Downloaded — open it to add the reminders");return}
  if(!dl){toast("Your browser blocked the file — use the Google Calendar links below");const g=document.querySelector("#reminders details");if(g){g.open=true;$("#gcal").innerHTML=gcalLinks()}return}
  try{await dl.save({filename:"arborist-quest-reminders.ics",data:new Blob([buildICS()],{type:"text/calendar"})});toast("Saved — open it to add the reminders")}catch(e){toast("Not saved — try the Google Calendar links");const g=document.querySelector("#reminders details");if(g)g.open=true}}
@@ -789,6 +811,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-fli
  if("next" in d){const nb=nextBlock();if(nb.v!=="quiz")go(nb);else if(nb.mode==="unit")startSession("unit",U[nb.u].questions,{unit:nb.u});else startSession("review",shuffle(dueReview()).slice(0,25));return}
  if("read" in d){readAloud();return}
  if("auth" in d){authBox();return}
+ if(d.savedate){const v=$("#"+d.savedate)?.value;if(!v){toast("Pick a date first");return}if(v<today()){toast("Pick today or a future date");return}P.examDate=v;save();toast("Exam date saved — plan updated");render();return}
  if("ics" in d){saveICS(t);return}
  if("finish" in d){const u=U[view.u],p=u.parts[view.i],a=P.parts[u.id]=P.parts[u.id]||[];if(!a.includes(p.id)){a.push(p.id);addXP(25,"lesson part")}
   if(view.i<u.parts.length-1)go({v:"part",u:u.id,i:view.i+1});else go({v:"unit",u:u.id});return}
